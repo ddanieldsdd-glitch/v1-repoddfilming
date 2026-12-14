@@ -636,7 +636,10 @@ export default function ProjectDetail() {
                   </dl>
                 )}
                 {technical.emulsions.length > 0 && (
-                  <div className="mt-7 flex flex-wrap gap-4">
+                  <div className="mt-6">
+                    <p className="mb-1 text-[10px] tracking-[0.2em] uppercase text-neutral-500">
+                      {sheetLabel("emulsion", lang)}
+                    </p>
                     {technical.emulsions.map((e, i) => (
                       <EmulsionCard key={`${e.raw}-${i}`} emulsion={e} gauge={technical.gauge} label={sheetLabel("emulsion", lang)} />
                     ))}
