@@ -28,6 +28,8 @@ const emptyProject = () => ({
   bts: [],
   recognitions: [],
   links: [],
+  credits: [],
+  technical: {},
   external_link: "",
   published: true,
   preview_crop: { x: 0, y: 0, w: 1, h: 1 },

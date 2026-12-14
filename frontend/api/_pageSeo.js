@@ -260,6 +260,13 @@ function buildWatchIframe(embedUrl, title) {
   return `<iframe src="${esc(embedUrl)}" title="${esc(title)}" width="960" height="540" style="width:100%;max-width:100%;aspect-ratio:16/9;border:0;display:block;min-height:360px;margin:1rem 0 1.5rem" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>`;
 }
 
+const CREDIT_ROLE_ES = {
+  director: 'Dirección', producer: 'Producción', production_company: 'Productora', dop: 'Dirección de fotografía',
+  first_ac: '1er ayte. de cámara', second_ac: '2º ayte. de cámara', gaffer: 'Jefe de eléctricos', key_grip: 'Maquinista',
+  art: 'Dirección de arte', editor: 'Montaje', colorist: 'Color', sound: 'Sonido', location: 'Localización',
+};
+const creditRoleEs = (c) => (c?.role === 'other' ? tr(c.label) || 'Equipo' : CREDIT_ROLE_ES[c?.role] || 'Equipo');
+
 const LINK_TYPE_ES = { press: 'Prensa', festival: 'Festival', other: 'Enlace' };
 
 /** Prensa y festivales del proyecto: enlaces externos rastreables. */
@@ -359,13 +366,24 @@ function buildStaticBodyHtml(pathname, content, embedHtml = '') {
     const synopsis = project.synopsis?.es || project.synopsis?.en || '';
     const video = resolveProjectVideo(project);
     const videoBlock = video ? buildWatchIframe(video.embedUrl, project.title) : embedHtml;
+    const t = project.technical || {};
+    const usesFilm = t.medium === 'film' || t.medium === 'mixed';
+    const emulsions = usesFilm ? (t.emulsions || []).map((e) => String(e || '').trim()).filter(Boolean) : [];
     const facts = [
       project.type && `Tipo: ${esc(tr(project.type))}`,
       project.year && `Año: ${esc(project.year)}`,
-      project.format && `Formato: ${esc(tr(project.format))}`,
       project.director && `Dirección: ${esc(project.director)}`,
-      project.production_company && `Producción: ${esc(project.production_company)}`,
+      project.production_company && `Productora: ${esc(project.production_company)}`,
       `Dirección de fotografía: ${esc(name)}`,
+      ...(Array.isArray(project.credits) ? project.credits : [])
+        .filter((c) => String(c?.name || '').trim())
+        .map((c) => `${esc(creditRoleEs(c))}: ${esc(c.name.trim())}`),
+      t.camera && `Cámara: ${esc(t.camera)}`,
+      t.lenses && `Ópticas: ${esc(t.lenses)}`,
+      t.aspect_ratio && `Relación de aspecto: ${esc(t.aspect_ratio)}`,
+      usesFilm && t.gauge && `Película: ${esc(t.gauge)}`,
+      emulsions.length && `Emulsión: ${esc(emulsions.join(', '))}`,
+      !t.camera && project.format && `Captura: ${esc(tr(project.format))}`,
     ].filter(Boolean);
     return `<main id="seo-static-content" style="max-width:960px;margin:2rem auto;padding:0 1.5rem;color:#fff;font-family:system-ui,sans-serif">
   <h1>${esc(project.title)} — ${esc(name)}</h1>

@@ -14,6 +14,8 @@ import { optimizeCloudinaryUrl, cloudinaryResponsive, IMG, STILL_PRESETS, COVER_
 import { getProjectVideoUrl, buildProjectVideoGraph } from "../lib/videoSeo";
 import { getDetailRecognitions } from "../lib/recognitions";
 import { getProjectLinks, linkHost, linkTypeLabel } from "../lib/projectLinks";
+import { getProjectCredits, getTechnicalNotes, creditRoleLabel, sheetLabel } from "../lib/projectSheet";
+import { EmulsionCard } from "../components/EmulsionCard";
 
 const LINK_ICONS = { press: Newspaper, festival: Award, other: Link2 };
 import { getVimeoPosterUrl } from "../lib/vimeo";
@@ -288,6 +290,11 @@ export default function ProjectDetail() {
     getVimeoPosterUrl(heroVideoUrl);
   const hasRecognitions = detailRecognitions.length > 0;
   const projectLinks = getProjectLinks(project);
+  const credits = getProjectCredits(project, lang);
+  const technical = getTechnicalNotes(project, lang);
+  const directorName =
+    credits.find((c) => c.label === creditRoleLabel({ role: "director" }, lang))?.names.join(", ") || project.director;
+  const hasSheet = credits.length > 0 || technical.rows.length > 0 || technical.emulsions.length > 0;
 
   return (
     // key por slug: al saltar entre proyectos se monta todo de nuevo y el
@@ -565,11 +572,9 @@ export default function ProjectDetail() {
           <div className="w-full">
             <dl className="grid grid-cols-[auto_1fr] gap-x-5 border-t border-white/[0.08]">
               {[
-                project.director && [tr(T.project.director, lang), project.director],
-                project.production_company && [tr(T.project.productionCompany, lang), project.production_company],
+                directorName && [tr(T.project.director, lang), directorName],
                 project.year && [tr(T.project.year, lang), project.year],
                 tr(project.type, lang) && [tr(T.project.type, lang), tr(project.type, lang)],
-                project.format && [tr(T.project.format, lang), project.format],
               ]
                 .filter(Boolean)
                 .map(([label, value]) => (
@@ -586,6 +591,62 @@ export default function ProjectDetail() {
           </div>
         </div>
       </section>
+
+      {/* ── CRÉDITOS Y NOTAS TÉCNICAS ─────────────────────────── */}
+      {hasSheet && (
+        <section className="px-4 sm:px-6 md:px-10 lg:px-14 pb-12 md:pb-16" data-testid="project-sheet">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-10 md:gap-16 lg:gap-24 border-t border-white/[0.08] pt-8 md:pt-10">
+            {credits.length > 0 && (
+              <div>
+                <h2 className="mb-4 text-[11px] font-medium tracking-[0.22em] uppercase text-neutral-500">
+                  {sheetLabel("credits", lang)}
+                </h2>
+                <dl className="grid grid-cols-[minmax(7rem,auto)_1fr] gap-x-6">
+                  {credits.map((c) => (
+                    <div key={c.label} className="contents">
+                      <dt className="py-2 border-b border-white/[0.06] text-[10px] tracking-[0.2em] uppercase text-neutral-500 leading-[1.9]">
+                        {c.label}
+                      </dt>
+                      <dd className="py-2 border-b border-white/[0.06] text-[13px] leading-snug text-neutral-200">
+                        {c.names.map((n, i) => (
+                          <span key={`${n}-${i}`} className="block">{n}</span>
+                        ))}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
+
+            {(technical.rows.length > 0 || technical.emulsions.length > 0) && (
+              <div>
+                <h2 className="mb-4 text-[11px] font-medium tracking-[0.22em] uppercase text-neutral-500">
+                  {sheetLabel("technical", lang)}
+                </h2>
+                {technical.rows.length > 0 && (
+                  <dl className="grid grid-cols-[minmax(7rem,auto)_1fr] gap-x-6">
+                    {technical.rows.map((r) => (
+                      <div key={r.label} className="contents">
+                        <dt className="py-2 border-b border-white/[0.06] text-[10px] tracking-[0.2em] uppercase text-neutral-500 leading-[1.9]">
+                          {r.label}
+                        </dt>
+                        <dd className="py-2 border-b border-white/[0.06] text-[13px] leading-snug text-neutral-200">{r.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+                {technical.emulsions.length > 0 && (
+                  <div className="mt-7 flex flex-wrap gap-4">
+                    {technical.emulsions.map((e, i) => (
+                      <EmulsionCard key={`${e.raw}-${i}`} emulsion={e} gauge={technical.gauge} label={sheetLabel("emulsion", lang)} />
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* ── GALERÍA DE STILLS ─────────────────────────────────── */}
       {hasStills && (
