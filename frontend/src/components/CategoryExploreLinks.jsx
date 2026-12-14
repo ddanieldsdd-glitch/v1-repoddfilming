@@ -21,9 +21,6 @@ export function CategoryExploreLinks({
   return (
     <ul className={`border-t border-white/10 ${className}`}>
       {categories.map((c) => {
-        const count = projects.filter(
-          (p) => p.category === c.id && p.published !== false,
-        ).length;
         return (
           <li key={c.id} className="border-b border-white/10">
             <Link
@@ -31,13 +28,10 @@ export function CategoryExploreLinks({
               data-testid={`category-explore-${c.id}`}
               className="group flex items-center justify-between gap-6 py-5 md:py-6"
             >
-              <span className="text-2xl md:text-4xl font-light tracking-[-0.02em] text-white/70 transition-colors duration-300 group-hover:text-white">
+              <span className="font-display text-2xl md:text-4xl font-light tracking-[-0.02em] text-white/70 transition-colors duration-300 group-hover:text-white">
                 {c[lang]}
               </span>
-              <span className="flex items-center gap-4 text-white/40 transition-colors duration-300 group-hover:text-white">
-                <span className="text-[11px] tabular-nums tracking-[0.14em]">
-                  {String(count).padStart(2, "0")}
-                </span>
+              <span className="flex items-center text-white/40 transition-colors duration-300 group-hover:text-white">
                 <ArrowRight
                   className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1"
                   strokeWidth={1.5}

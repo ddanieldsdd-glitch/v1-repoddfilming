@@ -1,6 +1,6 @@
 import { useRef, useMemo, useEffect, useCallback, useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowUpRight } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Award, Link2, Newspaper } from "lucide-react";
 import { useContent, useLang } from "../lib/useContent";
 import { T, tr } from "../lib/i18n";
 import { VideoPlayer } from "../components/VideoPlayer";
@@ -13,6 +13,9 @@ import { useImageLightbox } from "../hooks/useImageLightbox";
 import { optimizeCloudinaryUrl, cloudinaryResponsive, IMG, STILL_PRESETS, COVER_PRESET, prefetchCloudinaryImages } from "../lib/cloudinary";
 import { getProjectVideoUrl, buildProjectVideoGraph } from "../lib/videoSeo";
 import { getDetailRecognitions } from "../lib/recognitions";
+import { getProjectLinks, linkHost, linkTypeLabel } from "../lib/projectLinks";
+
+const LINK_ICONS = { press: Newspaper, festival: Award, other: Link2 };
 import { getVimeoPosterUrl } from "../lib/vimeo";
 
 const oimg = (url, width = IMG.still, quality = "good") =>
@@ -254,7 +257,7 @@ export default function ProjectDetail() {
 
   if (!project) {
     return (
-      <div className="pt-40 pb-24 px-6 md:px-12 lg:px-16 min-h-[70vh] bg-black flex flex-col justify-center" data-testid="project-not-found">
+      <div className="pt-40 pb-24 px-6 md:px-12 lg:px-16 min-h-[70vh] flex flex-col justify-center" data-testid="project-not-found">
         <p className="text-[11px] tracking-[0.22em] uppercase text-[var(--cinema-muted)] mb-4">404</p>
         <h1 className="text-3xl md:text-5xl font-light tracking-[-0.02em] text-white mb-10">
           {tr(T.project.notFound, lang)}
@@ -284,14 +287,15 @@ export default function ProjectDetail() {
     project.stills?.[0] ||
     getVimeoPosterUrl(heroVideoUrl);
   const hasRecognitions = detailRecognitions.length > 0;
+  const projectLinks = getProjectLinks(project);
 
   return (
     // key por slug: al saltar entre proyectos se monta todo de nuevo y el
     // navegador no deja a la vista el póster/fotograma del proyecto anterior.
-    <div key={slug} data-testid="project-detail-page" className="bg-black min-h-screen">
+    <div key={slug} data-testid="project-detail-page" className="min-h-screen">
 
       {/* ── HERO ──────────────────────────────────────────────── */}
-      <section data-hero className="bg-black pt-16 md:pt-22 px-1.5 sm:px-4 md:px-8 lg:px-12">
+      <section data-hero className="pt-16 md:pt-22 px-1.5 sm:px-4 md:px-8 lg:px-12">
         <div className="relative overflow-hidden rounded-[0.5rem] md:rounded-[0.75rem] bg-neutral-950">
           {heroVideoUrl ? (
             <div className="relative w-full aspect-video">
@@ -470,6 +474,54 @@ export default function ProjectDetail() {
               </div>
             )}
 
+            {projectLinks.length > 0 && (
+              <div className="mt-7 clear-left md:clear-none" data-testid="project-links">
+                <p className="text-[11px] tracking-[0.22em] uppercase text-white/35 mb-3">
+                  {tr(T.project.links, lang)}
+                </p>
+                <div className="flex flex-wrap gap-2.5">
+                  {projectLinks.map((link, i) => {
+                    const TypeIcon = LINK_ICONS[link.type] || Link2;
+                    return (
+                      <a
+                        key={`${link.href}-${i}`}
+                        href={link.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={`${linkTypeLabel(link.type, lang)} · ${link.label} — ${linkHost(link.href)}`}
+                        className="group inline-flex max-w-full items-center overflow-hidden rounded-full border border-white/15 hover:border-white/40 transition-all duration-300 outline-none focus-visible:ring-1 focus-visible:ring-white/50"
+                        style={{ WebkitTapHighlightColor: "transparent" }}
+                      >
+                        <span className="relative h-7 w-11 shrink-0 overflow-hidden bg-white/[0.06]">
+                          {link.image ? (
+                            <img
+                              src={oimg(link.image, IMG.stillThumb)}
+                              alt=""
+                              loading="lazy"
+                              decoding="async"
+                              className="h-full w-full object-cover grayscale group-hover:grayscale-0 group-hover:scale-105 transition-all duration-500"
+                            />
+                          ) : (
+                            <TypeIcon className="absolute inset-0 m-auto h-3.5 w-3.5 text-white/45 group-hover:text-white transition-colors" strokeWidth={1.5} />
+                          )}
+                        </span>
+                        <span className="pl-3 pr-1.5 text-[10px] tracking-[0.22em] uppercase text-white/35 whitespace-nowrap">
+                          {linkTypeLabel(link.type, lang)}
+                        </span>
+                        <span className="min-w-0 truncate text-[11px] tracking-[0.2em] uppercase text-white/75 group-hover:text-white transition-colors duration-200">
+                          {link.label}
+                        </span>
+                        <ArrowUpRight
+                          className="mx-3 h-3 w-3 shrink-0 text-white/45 group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition duration-300"
+                          strokeWidth={1.5}
+                        />
+                      </a>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {(externalLink || hasBts) && (
             <div className="mt-6 clear-left md:clear-none flex flex-wrap gap-2.5 items-center">
               {externalLink && (
@@ -509,38 +561,28 @@ export default function ProjectDetail() {
             )}
           </div>
 
-          {/* Ficha técnica */}
+          {/* Ficha técnica — créditos en filas compactas */}
           <div className="w-full">
-            <div className="rounded-[0.5rem] bg-white/[0.04] p-4 md:p-5 space-y-4">
-              {project.director && (
-                <div>
-                  <dt className="text-[10px] tracking-[0.22em] uppercase text-neutral-600 mb-0.5">{tr(T.project.director, lang)}</dt>
-                  <dd className="text-[13px] text-neutral-200 leading-snug">{project.director}</dd>
-                </div>
-              )}
-              {project.production_company && (
-                <div>
-                  <dt className="text-[10px] tracking-[0.22em] uppercase text-neutral-600 mb-0.5">{tr(T.project.productionCompany, lang)}</dt>
-                  <dd className="text-[13px] text-neutral-200 leading-snug">{project.production_company}</dd>
-                </div>
-              )}
-              <div className="flex gap-6">
-                <div>
-                  <dt className="text-[10px] tracking-[0.22em] uppercase text-neutral-600 mb-0.5">{tr(T.project.year, lang)}</dt>
-                  <dd className="text-[13px] text-neutral-200">{project.year}</dd>
-                </div>
-                <div>
-                  <dt className="text-[10px] tracking-[0.22em] uppercase text-neutral-600 mb-0.5">{tr(T.project.type, lang)}</dt>
-                  <dd className="text-[13px] text-neutral-200">{tr(project.type, lang)}</dd>
-                </div>
-              </div>
-              {project.format && (
-                <div>
-                  <dt className="text-[10px] tracking-[0.22em] uppercase text-neutral-600 mb-0.5">{tr(T.project.format, lang)}</dt>
-                  <dd className="text-[13px] text-neutral-200 leading-snug">{project.format}</dd>
-                </div>
-              )}
-            </div>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-5 border-t border-white/[0.08]">
+              {[
+                project.director && [tr(T.project.director, lang), project.director],
+                project.production_company && [tr(T.project.productionCompany, lang), project.production_company],
+                project.year && [tr(T.project.year, lang), project.year],
+                tr(project.type, lang) && [tr(T.project.type, lang), tr(project.type, lang)],
+                project.format && [tr(T.project.format, lang), project.format],
+              ]
+                .filter(Boolean)
+                .map(([label, value]) => (
+                  <div key={label} className="contents">
+                    <dt className="py-2.5 border-b border-white/[0.08] text-[10px] tracking-[0.22em] uppercase text-neutral-500 leading-[1.6] whitespace-nowrap">
+                      {label}
+                    </dt>
+                    <dd className="py-2.5 border-b border-white/[0.08] text-[13px] text-neutral-200 leading-snug text-right">
+                      {value}
+                    </dd>
+                  </div>
+                ))}
+            </dl>
           </div>
         </div>
       </section>
@@ -639,7 +681,7 @@ export default function ProjectDetail() {
                       />
                       {showCount ? (
                         <div className="absolute inset-0 flex items-center justify-center">
-                          <span className="text-white text-2xl sm:text-3xl font-extralight tracking-tight">
+                          <span className="font-display text-white text-2xl sm:text-3xl font-light tracking-tight">
                             +{remaining}
                           </span>
                         </div>
@@ -668,23 +710,23 @@ export default function ProjectDetail() {
           <Link
             to={`/project/${nextProject.slug}`}
             data-testid="project-next"
-            className="group relative block overflow-hidden rounded-[0.375rem] md:rounded-[0.5rem] bg-neutral-950"
+            className="group relative block h-44 sm:h-52 md:h-64 lg:h-72 overflow-hidden rounded-[0.375rem] md:rounded-[0.5rem] bg-neutral-950"
           >
             {nextStill && (
               <ResponsiveImg
                 src={nextStill}
                 preset="cover"
                 alt={nextProject.title}
-                className="aspect-[21/9] w-full object-cover opacity-70 transition duration-700 group-hover:opacity-90 group-hover:scale-[1.02] motion-reduce:transition-none"
+                className="absolute inset-0 h-full w-full object-cover opacity-70 transition duration-700 group-hover:opacity-90 group-hover:scale-[1.02] motion-reduce:transition-none"
               />
             )}
             <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
-            <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 p-5 md:p-8">
+            <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 p-5 md:p-7">
               <div>
                 <p className="text-[11px] tracking-[0.22em] uppercase text-white/60 mb-2">
                   {lang === "es" ? "Siguiente proyecto" : "Next project"}
                 </p>
-                <p className="text-2xl md:text-4xl font-light tracking-[-0.02em] text-white">
+                <p className="font-display text-2xl md:text-3xl font-light tracking-[-0.02em] text-white">
                   {nextProject.title}
                 </p>
               </div>

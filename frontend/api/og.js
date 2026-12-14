@@ -390,13 +390,27 @@ function injectOGTags(html, { title, description, image, url, ogType = 'article'
 // la CDN de Vercel lo cachea y se purga en cada despliegue.
 const HTML_CACHE_CONTROL = 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400';
 
-/** Shell del SPA tal cual, para rutas sin SEO propio (/admin, 404…). */
-async function serveSpaShell(res) {
+/**
+ * Shell del SPA para rutas sin SEO propio. /admin → 200; cualquier otra
+ * (URL inexistente, proyecto o categoría desconocidos) → 404 + noindex y sin
+ * el canonical a "/" del index.html, que Google leía como duplicado del home.
+ */
+async function serveSpaShell(res, pathname = '') {
+  const isAdmin = pathname === '/admin' || pathname.startsWith('/admin/');
   const baseHtml = await getBaseHtml();
   if (!baseHtml) return res.redirect(302, '/');
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  if (isAdmin) {
+    res.setHeader('Cache-Control', HTML_CACHE_CONTROL);
+    return res.status(200).send(baseHtml);
+  }
+  const html = baseHtml
+    .replace(/<link\s+rel="canonical"[^>]*\/?>\s*/gi, '')
+    .replace(/<meta\s+name="robots"[^>]*\/?>\s*/gi, '')
+    .replace('</head>', '  <meta name="robots" content="noindex" />\n</head>');
+  res.setHeader('X-Robots-Tag', 'noindex');
   res.setHeader('Cache-Control', HTML_CACHE_CONTROL);
-  return res.status(200).send(baseHtml);
+  return res.status(404).send(html);
 }
 
 async function serveSeoPage(req, res, { ogData, jsonLd, pathname, content }) {
@@ -445,7 +459,7 @@ module.exports = async (req, res) => {
 
   const projectMatch = pathname.match(/^\/project\/([^/?#]+)/);
   if (!projectMatch) {
-    return serveSpaShell(res);
+    return serveSpaShell(res, pathname);
   }
 
   const slug = decodeURIComponent(projectMatch[1]);
@@ -453,7 +467,7 @@ module.exports = async (req, res) => {
 
   // Proyecto no encontrado → devolver el SPA para que React muestre su 404
   if (!project) {
-    return serveSpaShell(res);
+    return serveSpaShell(res, pathname);
   }
 
   const ogData = buildOGData(project);

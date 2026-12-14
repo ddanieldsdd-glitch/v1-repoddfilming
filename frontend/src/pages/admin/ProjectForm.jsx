@@ -6,6 +6,7 @@ import { Field } from "./fields/Field";
 import { ImageUrlField } from "./fields/ImageUrlField";
 import { UrlListField } from "./fields/UrlListField";
 import { RecognitionsField } from "./fields/RecognitionsField";
+import { ProjectLinksField } from "./fields/ProjectLinksField";
 import { I18nField, ValidatedField, inputCls } from "./ValidatedField";
 import { projectVimeoPreview, previewCropGuideUrl } from "./lib/previewHelpers";
 
@@ -139,6 +140,12 @@ export const ProjectForm = ({ value, onChange, errors = {} }) => {
       <Block title="Reconocimientos">
         <div className="md:col-span-2">
           <RecognitionsField items={value.recognitions || []} onChange={(next) => update({ recognitions: next })} projectSlug={projectSlug} onUploadStart={ensureSlug} />
+        </div>
+      </Block>
+
+      <Block title="Prensa y festivales">
+        <div className="md:col-span-2">
+          <ProjectLinksField items={value.links || []} onChange={(next) => update({ links: next })} errors={errors} projectSlug={projectSlug} onUploadStart={ensureSlug} />
         </div>
       </Block>
 

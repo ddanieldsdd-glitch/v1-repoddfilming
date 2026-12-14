@@ -22,7 +22,7 @@ export default function Contact() {
         <p className="text-[11px] tracking-[0.18em] uppercase text-[var(--cinema-muted)] mb-7">
           {tr(T.contact.title, lang)}
         </p>
-        <h1 className="text-2xl md:text-4xl lg:text-5xl tracking-[-0.03em] font-light leading-[1.1] max-w-4xl text-[var(--cinema-fg)]">
+        <h1 className="font-display text-2xl md:text-4xl lg:text-5xl tracking-[-0.03em] font-light leading-[1.1] max-w-4xl text-[var(--cinema-fg)]">
           {tr(T.contact.intro, lang)}
         </h1>
 
@@ -35,7 +35,7 @@ export default function Contact() {
               <a
                 href={`mailto:${s.email}`}
                 data-testid="contact-email-link"
-                className="text-2xl md:text-4xl lg:text-5xl tracking-[-0.03em] font-light text-[var(--cinema-fg)] hover:opacity-60 transition break-words inline-block"
+                className="font-display text-2xl md:text-4xl lg:text-5xl tracking-[-0.03em] font-light text-[var(--cinema-fg)] hover:opacity-60 transition break-words inline-block"
               >
                 {s.email}
               </a>

@@ -1,6 +1,6 @@
 /* Editorial cinematic typography — Fontshare se carga de forma async en index.html */
 :root {
-  --cinema-bg: #050505;
+  --cinema-bg: #000000;
   --cinema-fg: #e8e6e2;
   --cinema-muted: #92918e;
   --cinema-border: rgba(255, 255, 255, 0.1);
@@ -15,16 +15,21 @@ body,
   transition: background-color 0.5s ease, color 0.5s ease;
 }
 
-html.dark,
-html.dark body,
-html.dark #root,
-html.dark .App {
+html.dark {
   background: var(--cinema-bg);
   color: var(--cinema-fg);
 }
 
+/* Transparentes para que se vea el grano (.film-grain-bg) sobre el color de <html>. */
+html.dark body,
+html.dark #root,
+html.dark .App {
+  background: transparent;
+  color: var(--cinema-fg);
+}
+
 .cinema-page {
-  background: var(--cinema-bg);
+  background: transparent;
   color: var(--cinema-fg);
 }
 

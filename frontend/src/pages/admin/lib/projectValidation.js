@@ -20,6 +20,13 @@ export function validateProject(project, allProjects = []) {
   if (project.external_link && !URL_RE.test(project.external_link)) {
     errors.external_link = "Introduce una URL válida";
   }
+  (Array.isArray(project.links) ? project.links : []).forEach((link, i) => {
+    const label = String(link?.label || "").trim();
+    const url = String(link?.url || "").trim();
+    if (!label && !url) return; // fila vacía: se descarta al mostrarla
+    if (!label) errors[`links.${i}.label`] = "Pon un nombre (revista, festival…)";
+    if (!URL_RE.test(url)) errors[`links.${i}.url`] = "Introduce una URL que empiece por https://";
+  });
   return errors;
 }
 

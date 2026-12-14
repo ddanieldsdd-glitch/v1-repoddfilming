@@ -1,9 +1,14 @@
 /**
- * @deprecated Usar /api/upload-sign + subida directa desde el cliente.
- * Se mantiene por compatibilidad; redirige errores claros.
+ * POST /api/link-preview (reescrito aquí en vercel.json): miniatura de una web
+ * externa para los enlaces de prensa/festivales de un proyecto. Solo admin.
+ *
+ * La antigua subida por servidor (deprecada en favor de /api/upload-sign)
+ * sigue respondiendo 410 si se llama sin action.
  */
 const { requireAdmin } = require('./_auth');
 const applyCors = require('./_cors');
+const { resolveUploadFolder } = require('./_uploadPaths');
+const { createLinkPreview } = require('./_linkPreview');
 
 module.exports = async (req, res) => {
   res.setHeader('Content-Type', 'application/json');
@@ -13,10 +18,26 @@ module.exports = async (req, res) => {
     return res.status(405).end('Method Not Allowed');
   }
 
-  if (!(await requireAdmin(req, res, { requireJson: false }))) return;
+  const isLinkPreview = req.query?.action === 'link-preview';
+  if (!(await requireAdmin(req, res, { requireJson: isLinkPreview }))) return;
 
-  return res.status(410).json({
-    ok: false,
-    message: 'Usa la subida directa (upload-sign). Actualiza la página.',
-  });
+  if (!isLinkPreview) {
+    return res.status(410).json({
+      ok: false,
+      message: 'Usa la subida directa (upload-sign). Actualiza la página.',
+    });
+  }
+
+  try {
+    const { url, projectSlug } = req.body || {};
+    const folder = resolveUploadFolder({ projectSlug, assetType: 'links' });
+    const image = await createLinkPreview({ url, folder });
+    return res.status(200).json({ ok: true, image });
+  } catch (err) {
+    if (!err.expose) console.error('[link-preview]', err?.message || err);
+    return res.status(err.status || 500).json({
+      ok: false,
+      message: err.expose || err.code === 'INVALID_SLUG' ? err.message : 'No se pudo obtener la imagen',
+    });
+  }
 };

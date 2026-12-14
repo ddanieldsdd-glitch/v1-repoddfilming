@@ -1,7 +1,7 @@
-import { useState } from "react";
 import { useContent, useLang } from "../lib/useContent";
 import { T, tr } from "../lib/i18n";
-import { optimizeCloudinaryUrl, IMG } from "../lib/cloudinary";
+import { getAboutGallery } from "../lib/aboutGallery";
+import { AboutGallery } from "../components/AboutGallery";
 import { ImageLightbox } from "../components/ImageLightbox";
 import { useImageLightbox } from "../hooks/useImageLightbox";
 
@@ -45,11 +45,7 @@ export default function About() {
 
   const text = tr(content.about, lang);
   const paragraphs = String(text).split("\n").filter(Boolean);
-  // Retrato vertical por defecto (2:3) hasta conocer el tamaño real.
-  const [photoSize, setPhotoSize] = useState({ w: 2, h: 3 });
-  const photo = content.site.about_image
-    ? optimizeCloudinaryUrl(content.site.about_image, { width: IMG.about })
-    : null;
+  const gallery = getAboutGallery(content, lang);
   const { name, title, tagline } = content.site;
 
   return (
@@ -95,49 +91,24 @@ export default function About() {
           </div>
 
           {/* Grid principal */}
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-10 md:gap-12 lg:gap-14 md:items-start">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-10 md:gap-12 lg:gap-14 md:items-stretch">
 
-            {/* ── Columna foto ────────────────────────────────────────── */}
-            <div className="md:col-span-5 md:sticky md:top-28 md:self-start">
-              {photo && (
-                <>
-                  <button
-                    aria-label={lang === "es" ? "Ampliar foto" : "Expand photo"}
-                    className="group relative block w-full text-left cursor-zoom-in"
-                    onClick={() =>
-                      openLightbox({
-                        images: [content.site.about_image],
-                        label: lang === "es" ? "Retrato" : "Portrait",
-                        title: content.site.about_photo_caption || name,
-                      })
-                    }
-                  >
-                    {/* Proporción real de la foto: se ve entera, sin recortes */}
-                    <div className="relative overflow-hidden rounded-[0.375rem] md:rounded-[0.5rem] bg-neutral-900">
-                      <img
-                        src={photo}
-                        alt={name}
-                        data-testid="about-photo"
-                        width={photoSize.w}
-                        height={photoSize.h}
-                        onLoad={(e) => {
-                          const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
-                          if (w && h && (w !== photoSize.w || h !== photoSize.h)) setPhotoSize({ w, h });
-                        }}
-                        className="block w-full h-auto transition-transform duration-700 ease-out group-hover:scale-[1.03]"
-                      />
-                      <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300 bg-black/25">
-                        <span className="bg-white/90 dark:bg-black/75 backdrop-blur-md text-black dark:text-white text-[11px] tracking-[0.26em] uppercase px-5 py-2 rounded-full shadow-lg">
-                          {lang === "es" ? "Ampliar" : "Expand"}
-                        </span>
-                      </div>
-                    </div>
-                  </button>
-
-                  <p className="mt-3 shrink-0 text-[11px] tracking-[0.22em] uppercase text-neutral-400 dark:text-neutral-500 text-center">
-                    {content.site.about_photo_caption || `${name} · ${tr(title, lang)}`}
-                  </p>
-                </>
+            {/* ── Columna foto: mismo alto que el texto de al lado ─────── */}
+            <div className="md:col-span-5">
+              {gallery.length > 0 && (
+                <AboutGallery
+                  items={gallery}
+                  lang={lang}
+                  fallbackCaption={`${name} · ${tr(title, lang)}`}
+                  onOpen={(index) =>
+                    openLightbox({
+                      images: gallery.map((g) => g.url),
+                      index,
+                      label: lang === "es" ? "Sobre mí" : "About",
+                      title: gallery[index]?.projectTitle || gallery[index]?.caption || name,
+                    })
+                  }
+                />
               )}
             </div>
 

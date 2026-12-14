@@ -20,6 +20,7 @@
     { "source": "/api/admin-logout", "destination": "/api/admin-login?auth=logout" },
     { "source": "/api/admin-session", "destination": "/api/admin-login?auth=session" },
     { "source": "/api/content-history", "destination": "/api/content?action=history" },
+    { "source": "/api/link-preview", "destination": "/api/upload?action=link-preview" },
     { "source": "/sitemap.xml", "destination": "/api/sitemap" },
     { "source": "/", "destination": "/api/og" },
     { "source": "/showreel", "destination": "/api/og" },

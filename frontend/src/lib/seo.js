@@ -80,17 +80,28 @@ export function getPageSeo(pathname, content, lang) {
   if (pathname === "/work" || pathname.startsWith("/work/")) {
     const catMatch = pathname.match(/^\/work\/([^/]+)/);
     let title = `${tr(T.nav.work, lang)} — ${name}`;
+    let description =
+      lang === "es"
+        ? `Obra seleccionada de ${name}, Director de Fotografía. Ficción, documental, publicidad y videoclips.`
+        : `Selected work by ${name}, Cinematographer. Fiction, documentary, commercials and music videos.`;
     if (catMatch) {
       const cat = getActiveCategories(content.projects || []).find((c) => c.id === catMatch[1]);
-      if (cat) title = `${cat[lang]} — ${name}`;
+      if (cat) {
+        title = `${cat[lang]} — ${name}`;
+        const titles = (content.projects || [])
+          .filter((p) => p.category === cat.id && p.published !== false)
+          .map((p) => p.title)
+          .join(", ");
+        description =
+          lang === "es"
+            ? `${cat.es} con dirección de fotografía de ${name}: ${titles}.`
+            : `${cat.en} shot by ${name}, Cinematographer: ${titles}.`;
+      }
     }
     return withImage(
       {
         title,
-        description:
-          lang === "es"
-            ? `Obra seleccionada de ${name}, Director de Fotografía. Ficción, documental, publicidad y videoclips.`
-            : `Selected work by ${name}, Cinematographer. Fiction, documentary, commercials and music videos.`,
+        description,
         canonical: `${BASE_URL}${pathname}`,
         ogType: "website",
       },

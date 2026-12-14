@@ -67,9 +67,7 @@ function AppLayout() {
 
   return (
     <div className="App relative cinema-page antialiased transition-colors duration-500">
-      {location.pathname !== "/showreel" && (
-        <div className="film-grain-overlay pointer-events-none fixed inset-0 z-[30] mix-blend-overlay opacity-[0.02] dark:mix-blend-soft-light dark:opacity-[0.04]" aria-hidden />
-      )}
+      {!isAdmin && <div className="film-grain-bg" aria-hidden />}
       <SpeedInsightsBridge />
       <GA4Tracker />
       <SeoHead />

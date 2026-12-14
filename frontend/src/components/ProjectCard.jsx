@@ -26,7 +26,6 @@ export const ProjectCard = ({
   lang,
   eager = false,
   compact = false,
-  index,
   aspectClass = "aspect-video",
   // fill: la tarjeta rellena la altura del contenedor padre (para layout editorial)
   fill = false,
@@ -267,15 +266,6 @@ export const ProjectCard = ({
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[5] p-3.5 sm:p-4 md:p-5">
           <div className="flex items-end justify-between gap-4">
             <div className="min-w-0 flex-1">
-              {typeof index === "number" && (
-                <span
-                  className={`block mb-1.5 text-[10px] tracking-[0.16em] uppercase text-white/50 transition-all duration-500 motion-reduce:transition-none ${
-                    hovered ? "opacity-100" : "opacity-0"
-                  }`}
-                >
-                  {String(index + 1).padStart(3, "0")}
-                </span>
-              )}
               {hasCardRecognitions && (
                 <div className="mb-2 flex items-center gap-1 opacity-85">
                   {recognitions.map((item, i) => (

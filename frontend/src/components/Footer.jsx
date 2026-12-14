@@ -23,7 +23,7 @@ export const Footer = () => {
     >
       <div className="grid grid-cols-1 gap-10 md:grid-cols-12 md:gap-12">
         <div className="md:col-span-7">
-          <p className="text-xl tracking-[-0.02em] text-[var(--cinema-fg)] md:text-2xl">
+          <p className="font-display font-light text-xl tracking-[-0.02em] text-[var(--cinema-fg)] md:text-2xl">
             {content.site.name}
           </p>
           <p className="mt-1.5 text-[11px] tracking-[0.16em] uppercase text-[var(--cinema-muted)]">

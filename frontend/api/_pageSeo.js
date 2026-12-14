@@ -198,17 +198,28 @@ function getPageMeta(pathname, content) {
     };
   }
 
-  if (pathname === '/work' || pathname.startsWith('/work/')) {
-    const catMatch = pathname.match(/^\/work\/([^/]+)/);
-    let title = `Obra — ${name}`;
-    if (catMatch) {
-      const cat = getActiveCategories(content.projects || []).find((c) => c.id === catMatch[1]);
-      if (cat) title = `${cat.es} — ${name}`;
-    }
+  if (pathname === '/work') {
     return {
-      title,
+      title: `Obra — ${name}`,
       description: `Obra seleccionada de ${name}, Director de Fotografía. Ficción, documental, publicidad y videoclips.`,
-      url: `${BASE_URL}${pathname}`,
+      url: `${BASE_URL}/work`,
+      image: getHomeShareImage(content),
+      ogType: 'website',
+      imageAlt: 'Logotipo DD de Dani Díaz, Director de Fotografía',
+    };
+  }
+
+  const catMatch = pathname.match(/^\/work\/([^/]+)$/);
+  if (catMatch) {
+    const published = getPublishedProjects(content);
+    const cat = getActiveCategories(published).find((c) => c.id === catMatch[1]);
+    // Categoría inexistente o vacía → sin SEO propio (og.js responde 404).
+    if (!cat) return null;
+    const titles = published.filter((p) => p.category === cat.id).map((p) => p.title);
+    return {
+      title: `${cat.es} — ${name}`,
+      description: `${cat.es} con dirección de fotografía de ${name}: ${titles.join(', ')}.`,
+      url: `${BASE_URL}/work/${cat.id}`,
       image: getHomeShareImage(content),
       ogType: 'website',
       imageAlt: 'Logotipo DD de Dani Díaz, Director de Fotografía',
@@ -247,6 +258,23 @@ function buildSiteNavHtml() {
 function buildWatchIframe(embedUrl, title) {
   if (!embedUrl) return '';
   return `<iframe src="${esc(embedUrl)}" title="${esc(title)}" width="960" height="540" style="width:100%;max-width:100%;aspect-ratio:16/9;border:0;display:block;min-height:360px;margin:1rem 0 1.5rem" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>`;
+}
+
+const LINK_TYPE_ES = { press: 'Prensa', festival: 'Festival', other: 'Enlace' };
+
+/** Prensa y festivales del proyecto: enlaces externos rastreables. */
+function buildProjectLinksHtml(project) {
+  const links = (Array.isArray(project?.links) ? project.links : []).filter(
+    (l) => String(l?.label || '').trim() && /^https?:\/\//i.test(String(l?.url || '').trim()),
+  );
+  if (!links.length) return '';
+  const items = links
+    .map(
+      (l) =>
+        `<li>${esc(LINK_TYPE_ES[l.type] || LINK_TYPE_ES.other)}: <a href="${esc(l.url.trim())}" rel="noopener" style="color:#fff">${esc(l.label.trim())}</a></li>`,
+    )
+    .join('');
+  return `<h2>Prensa y festivales</h2>\n  <ul>${items}</ul>`;
 }
 
 function buildStaticBodyHtml(pathname, content, embedHtml = '') {
@@ -307,10 +335,19 @@ function buildStaticBodyHtml(pathname, content, embedHtml = '') {
           `<li><a href="${BASE_URL}/project/${esc(p.slug)}" style="color:#fff">${esc(p.title)}</a></li>`,
       )
       .join('\n');
+    const intro = catMatch
+      ? `${esc(heading)} con dirección de fotografía de ${esc(name)}.`
+      : `Proyectos de ${esc(name)}, Director de Fotografía.`;
+    // Enlaces entre /work y cada categoría: cada página tiene su propio sitio en la estructura.
+    const catLinks = getActiveCategories(published)
+      .filter((c) => c.id !== catMatch?.[1])
+      .map((c) => `<a href="${BASE_URL}/work/${c.id}" style="color:#fff">${esc(c.es)}</a>`)
+      .join(' · ');
     return `<main id="seo-static-content" style="max-width:720px;margin:2rem auto;padding:0 1.5rem;color:#fff;font-family:system-ui,sans-serif">
   <h1>${esc(heading)} — ${esc(name)}</h1>
-  <p>Proyectos de ${esc(name)}, Director de Fotografía.</p>
+  <p>${intro}</p>
   <ul>${items}</ul>
+  ${catLinks ? `<p>${catMatch ? `<a href="${BASE_URL}/work" style="color:#fff">Toda la obra</a> · ` : ''}${catLinks}</p>` : ''}
   ${nav}
 </main>`;
   }
@@ -335,6 +372,7 @@ function buildStaticBodyHtml(pathname, content, embedHtml = '') {
   ${videoBlock}
   <p>${esc(synopsis)}</p>
   <ul>${facts.map((f) => `<li>${f}</li>`).join('')}</ul>
+  ${buildProjectLinksHtml(project)}
   ${nav}
 </main>`;
   }

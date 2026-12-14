@@ -27,6 +27,7 @@ const emptyProject = () => ({
   stills: [],
   bts: [],
   recognitions: [],
+  links: [],
   external_link: "",
   published: true,
   preview_crop: { x: 0, y: 0, w: 1, h: 1 },

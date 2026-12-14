@@ -3,6 +3,8 @@ import { ImageUrlField } from "./fields/ImageUrlField";
 import { Field } from "./fields/Field";
 import { I18nField, ValidatedField, inputCls, textareaCls } from "./ValidatedField";
 import { AdminSection } from "./AdminSection";
+import { AboutGalleryField } from "./fields/AboutGalleryField";
+import { getAboutGalleryItems } from "../../lib/aboutGallery";
 import { SaveStatus } from "./SaveStatus";
 import { useAdminContent } from "./hooks/useAdminContent";
 import { useSectionDraft } from "./hooks/useSectionDraft";
@@ -44,10 +46,14 @@ export const SiteSection = () => {
 
       <h3 className="text-[11px] tracking-[0.24em] uppercase text-neutral-500 mb-4">About</h3>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-10">
-        <ImageUrlField label="Foto" testId="site-about-image" value={draft.site.about_image || ""} onChange={(url) => updSite({ about_image: url })} assetType="site" />
-        <Field label="Pie de foto">
-          <input className={inputCls} value={draft.site.about_photo_caption || ""} onChange={(e) => updSite({ about_photo_caption: e.target.value })} />
-        </Field>
+        <AboutGalleryField
+          items={getAboutGalleryItems(draft.site)}
+          projects={content.projects || []}
+          onChange={(next) =>
+            // about_image = primera foto, para que la foto única antigua siga en sincronía.
+            updSite({ about_gallery: next, about_image: next.find((g) => g.url)?.url || "" })
+          }
+        />
         <I18nField multiline label="Texto" es={draft.about?.es} en={draft.about?.en} onChangeEs={(v) => updI18n("about", "es", v)} onChangeEn={(v) => updI18n("about", "en", v)} />
       </div>
 

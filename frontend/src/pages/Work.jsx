@@ -37,8 +37,7 @@ export default function Work() {
     <div data-testid="work-page" className="cinema-page pt-24 sm:pt-32 md:pt-40 transition-colors duration-500">
       <div className="px-4 sm:px-6 md:px-12 lg:px-16">
         <p className="text-[11px] tracking-[0.22em] uppercase text-[var(--cinema-muted)] mb-4">
-          {String(allProjects.length).padStart(2, "0")} —{" "}
-          {tr(T.work.title, lang)}
+          {tr(T.nav.work, lang)}
         </p>
         <h1 className="text-3xl sm:text-4xl md:text-6xl lg:text-7xl tracking-tight font-light max-w-4xl text-[var(--cinema-fg)]">
           {tr(T.work.title, lang)}
