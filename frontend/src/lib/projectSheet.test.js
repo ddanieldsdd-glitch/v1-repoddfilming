@@ -1,4 +1,4 @@
-import { getProjectCredits, getTechnicalNotes, parseEmulsion } from "./projectSheet";
+import { getProjectCredits, getTechnicalNotes, parseEmulsion, emulsionsForGauge, detectBrand, withEssentialCredits, getBrandLogos } from "./projectSheet";
 
 describe("getProjectCredits", () => {
   it("starts with director and company from the basic fields and groups shared roles", () => {
@@ -72,5 +72,36 @@ describe("parseEmulsion", () => {
     expect(parseEmulsion("Kodak Vision3 500T 5219")).toMatchObject({ stock: "Vision3 500T", code: "5219", speed: "500T", brand: "kodak" });
     expect(parseEmulsion("Fujifilm Eterna Vivid 500").brand).toBe("fuji");
     expect(parseEmulsion("ORWO UN54").brand).toBe("mono");
+  });
+});
+
+describe("emulsion catalogue, brands and default roles", () => {
+  it("offers the right stock codes for each gauge", () => {
+    expect(emulsionsForGauge("35 mm")).toContain("Kodak Vision3 500T 5219");
+    expect(emulsionsForGauge("Super 16")).toContain("Kodak Vision3 500T 7219");
+    expect(emulsionsForGauge("Super 8")).toContain("Kodak Tri-X 7266");
+    expect(emulsionsForGauge("Super 8")).not.toContain("Kodak Vision3 250D 7207");
+    expect(emulsionsForGauge("")).toEqual([]);
+  });
+
+  it("recognises camera and lens brands", () => {
+    expect(detectBrand("ARRI Alexa Mini LF", "camera").id).toBe("arri");
+    expect(detectBrand("Sony FX6", "camera").id).toBe("sony");
+    expect(detectBrand("Cooke Mini S4/i", "lens").id).toBe("cooke");
+    expect(detectBrand("Cooke Mini S4/i", "camera")).toBeNull();
+    expect(detectBrand("Red Sparrow camera", "camera")).toBeNull();
+    const notes = getTechnicalNotes({ technical: { camera: "ARRIFLEX 435", lenses: "Zeiss Super Speed" } }, "es");
+    expect(notes.rows.map((r) => r.brand)).toEqual(["arri", "zeiss"]);
+  });
+
+  it("keeps only https brand logos", () => {
+    expect(getBrandLogos({ brand_logos: [{ brand: "arri", logo: "https://x/a.png" }, { brand: "sony", logo: "javascript:x" }] })).toEqual({
+      arri: "https://x/a.png",
+    });
+  });
+
+  it("adds the essential roles that are missing", () => {
+    const list = withEssentialCredits([{ role: "editor", name: "Laia" }]);
+    expect(list.map((c) => c.role)).toEqual(["editor", "producer", "first_ac", "colorist", "location"]);
   });
 });

@@ -1,4 +1,4 @@
-import { CREDIT_ROLES, GAUGES, MEDIUMS, emptyCredit } from "../../../lib/projectSheet";
+import { CREDIT_ROLES, GAUGES, MEDIUMS, emptyCredit, emulsionsForGauge, withEssentialCredits } from "../../../lib/projectSheet";
 import { Field } from "./Field";
 import { inputCls, textareaCls } from "../styles";
 
@@ -6,19 +6,6 @@ const smallBtn =
   "border border-white/15 px-2 py-1 text-[10px] uppercase tracking-[0.18em] text-neutral-400 hover:text-white hover:border-white/40 disabled:opacity-30 disabled:hover:text-neutral-400 disabled:hover:border-white/15";
 
 const RATIOS = ["1.33:1", "1.66:1", "1.85:1", "2:1", "2.39:1", "2.76:1", "1.78:1 (16:9)", "4:5", "9:16"];
-const EMULSIONS = [
-  "Kodak Vision3 500T 5219",
-  "Kodak Vision3 250D 5207",
-  "Kodak Vision3 200T 5213",
-  "Kodak Vision3 50D 5203",
-  "Kodak Vision3 500T 7219",
-  "Kodak Vision3 250D 7207",
-  "Kodak Double-X 5222",
-  "Kodak Tri-X 7266",
-  "Kodak Ektachrome 100D 7294",
-  "Fujifilm Eterna Vivid 500",
-  "ORWO UN54",
-];
 
 /** Créditos: una fila por persona (función + nombre). */
 export const CreditsField = ({ items = [], onChange }) => {
@@ -68,6 +55,15 @@ export const CreditsField = ({ items = [], onChange }) => {
       >
         + Añadir crédito
       </button>
+      {withEssentialCredits(list).length > list.length && (
+        <button
+          type="button"
+          className="ml-2 border border-white/10 px-3 py-1.5 text-[10px] uppercase tracking-[0.18em] text-neutral-400 hover:text-white hover:border-white/40"
+          onClick={() => onChange(withEssentialCredits(list))}
+        >
+          + Puestos esenciales
+        </button>
+      )}
     </div>
   );
 };
@@ -77,6 +73,8 @@ export const TechnicalNotesField = ({ value = {}, onChange }) => {
   const t = value || {};
   const set = (patch) => onChange({ ...t, ...patch });
   const usesFilm = t.medium === "film" || t.medium === "mixed";
+  const emulsions = Array.isArray(t.emulsions) ? t.emulsions : [];
+  const stocks = emulsionsForGauge(t.gauge);
 
   return (
     <>
@@ -120,15 +118,42 @@ export const TechnicalNotesField = ({ value = {}, onChange }) => {
             </select>
           </Field>
           <Field label="Emulsiones (una por línea)">
+            {stocks.length > 0 && (
+              <div className="mb-2 flex flex-wrap gap-1.5" data-testid="admin-emulsion-presets">
+                {stocks.map((stock) => {
+                  const on = emulsions.some((e) => e.trim() === stock);
+                  return (
+                    <button
+                      key={stock}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() =>
+                        set({
+                          emulsions: on
+                            ? emulsions.filter((e) => e.trim() !== stock)
+                            : [...emulsions.map((e) => e.trim()).filter(Boolean), stock],
+                        })
+                      }
+                      className={`border px-2 py-1 text-[11px] transition ${
+                        on ? "border-[#F6B21B] text-[#F6B21B]" : "border-white/15 text-neutral-400 hover:text-white hover:border-white/40"
+                      }`}
+                    >
+                      {on ? "✓ " : "+ "}
+                      {stock.replace(/^Kodak /, "")}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             <textarea
-              className={`${textareaCls} min-h-[84px]`}
-              placeholder={"Kodak Vision3 500T 5219\nKodak Vision3 250D 5207"}
+              className={`${textareaCls} min-h-[72px]`}
+              placeholder={t.gauge ? "Pulsa una emulsión de arriba o escribe otra" : "Elige primero el formato de película"}
               value={(t.emulsions || []).join("\n")}
               onChange={(e) => set({ emulsions: e.target.value.split("\n") })}
               onBlur={(e) => set({ emulsions: e.target.value.split("\n").map((x) => x.trim()).filter(Boolean) })}
             />
             <span className="mt-1 block text-[11px] text-neutral-500">
-              Escribe marca, nombre y código (p. ej. «Kodak Vision3 500T 5219»): el código (5219) sale en el color del fabricante. Ejemplos: {EMULSIONS.slice(0, 3).join(" · ")}
+              Los botones son las emulsiones Kodak que existen en {t.gauge || "cada formato"}, con su código correcto. Para otra (Fuji, ORWO…) escríbela con marca, nombre y código.
             </span>
           </Field>
         </>

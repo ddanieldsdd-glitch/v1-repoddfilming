@@ -9,6 +9,7 @@ import { AdminSection } from "./AdminSection";
 import { AdminDialog } from "./AdminDialog";
 import { validateProject } from "./lib/projectValidation";
 import { clearProjectDraft, loadProjectDraft, saveProjectDraft } from "./lib/projectDraft";
+import { withEssentialCredits } from "../../lib/projectSheet";
 
 const emptyProject = () => ({
   id: newProjectId(),
@@ -28,7 +29,7 @@ const emptyProject = () => ({
   bts: [],
   recognitions: [],
   links: [],
-  credits: [],
+  credits: withEssentialCredits([]),
   technical: {},
   external_link: "",
   published: true,
@@ -42,7 +43,11 @@ export const ProjectEditor = () => {
   const isNew = !id || id === "new";
   const existing = content.projects.find((project) => project.id === id);
   const draftKey = isNew ? "new" : id;
-  const initial = useMemo(() => existing || emptyProject(), [existing]);
+  // Proyectos que nunca han tenido créditos abren con los puestos esenciales vacíos.
+  const initial = useMemo(() => {
+    if (!existing) return emptyProject();
+    return Array.isArray(existing.credits) ? existing : { ...existing, credits: withEssentialCredits([]) };
+  }, [existing]);
   const [draft, setDraft] = useState(initial);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const errors = validateProject(draft, content.projects);

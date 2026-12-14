@@ -36,6 +36,10 @@ export function validateSite(site = {}) {
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = "Email no válido";
   const phone = site.social?.phone;
   if (phone && !/^\+?[0-9\s-]{6,}$/.test(phone)) errors.phone = "Teléfono no válido";
+  (Array.isArray(site.brand_logos) ? site.brand_logos : []).forEach((b, i) => {
+    const url = String(b?.logo || "").trim();
+    if (url && !/^https?:\/\//i.test(url)) errors[`brand_logos.${i}.logo`] = "El logo debe ser un enlace https://";
+  });
   (Array.isArray(site.collaborators) ? site.collaborators : []).forEach((c, i) => {
     const url = String(c?.url || "").trim();
     if (url && !/^https?:\/\//i.test(url)) errors[`collaborators.${i}.url`] = "La web debe empezar por https://";

@@ -54,6 +54,88 @@ const clean = (v) => String(v ?? "").trim();
 
 export const emptyCredit = () => ({ role: "first_ac", name: "" });
 
+/**
+ * Puestos que trae cada proyecto por defecto (vacíos). Dirección y productora
+ * vienen de «Básico». Los que se queden sin nombre no salen en la web.
+ */
+export const ESSENTIAL_CREDIT_ROLES = ["producer", "first_ac", "editor", "colorist", "location"];
+
+/** Créditos con los puestos esenciales que falten añadidos al final (sin nombre). */
+export function withEssentialCredits(credits) {
+  const list = Array.isArray(credits) ? credits : [];
+  const missing = ESSENTIAL_CREDIT_ROLES.filter((role) => !list.some((c) => c?.role === role));
+  return [...list, ...missing.map((role) => ({ role, name: "" }))];
+}
+
+/**
+ * Emulsiones de cine que se fabrican en cada formato, con su código.
+ * 35/65 mm usan la serie 52xx; 16 mm, Super 16 y Super 8 la 72xx.
+ */
+const KODAK_STOCKS = [
+  { name: "Vision3 50D", c35: "5203", c16: "7203", s8: true },
+  { name: "Vision3 250D", c35: "5207", c16: "7207" },
+  { name: "Vision3 200T", c35: "5213", c16: "7213", s8: true },
+  { name: "Vision3 500T", c35: "5219", c16: "7219", s8: true },
+  { name: "Double-X 5222", c35: "5222", c16: "7222", label: "Eastman Double-X" },
+  { name: "Tri-X", c16: "7266", s8: true },
+  { name: "Ektachrome 100D", c35: "5294", c16: "7294", s8: true },
+];
+
+export function emulsionsForGauge(gauge) {
+  const g = clean(gauge);
+  const is35 = g === "35 mm" || g === "65 mm";
+  const is16 = g === "16 mm" || g === "Super 16";
+  const isS8 = g === "Super 8";
+  return KODAK_STOCKS.filter((s) => (is35 && s.c35) || (is16 && s.c16) || (isS8 && s.s8)).map((s) => {
+    const code = is35 ? s.c35 : s.c16;
+    const base = s.label || `Kodak ${s.name}`;
+    return `${base.replace(/\s*\d{4}$/, "")} ${code}`;
+  });
+}
+
+/**
+ * Marcas de cámara y ópticas que la web reconoce en el texto para poner su logo
+ * (el logo se sube una vez en el admin). El orden importa: lo más específico antes.
+ */
+export const BRANDS = [
+  { id: "arri", name: "ARRI", kind: "camera", match: /\b(arri|arriflex|alexa|amira)\b/i },
+  { id: "sony", name: "Sony", kind: "camera", match: /\b(sony|venice|burano|fx[369]|fx30|a7s)\b/i },
+  { id: "red", name: "RED", kind: "camera", match: /\b(red|komodo|raptor|monstro|helium|dragon)\b/ },
+  { id: "blackmagic", name: "Blackmagic", kind: "camera", match: /\b(blackmagic|bmpcc|ursa|pocket cinema)\b/i },
+  { id: "panavision", name: "Panavision", kind: "both", match: /\b(panavision|panaflex|primo)\b/i },
+  { id: "aaton", name: "Aaton", kind: "camera", match: /\baaton\b/i },
+  { id: "bolex", name: "Bolex", kind: "camera", match: /\bbolex\b/i },
+  { id: "canon", name: "Canon", kind: "both", match: /\b(canon|c70|c300|c500|eos)\b/i },
+  { id: "panasonic", name: "Panasonic", kind: "camera", match: /\b(panasonic|lumix|varicam|gh[5-7])\b/i },
+  { id: "cooke", name: "Cooke", kind: "lens", match: /\bcooke\b/i },
+  { id: "zeiss", name: "ZEISS", kind: "lens", match: /\b(zeiss|supreme prime|ultra prime|master prime|super speed)\b/i },
+  { id: "leica", name: "Leica", kind: "lens", match: /\b(leica|summilux|summicron)\b/i },
+  { id: "angenieux", name: "Angénieux", kind: "lens", match: /\bang[eé]nieux\b/i },
+  { id: "atlas", name: "Atlas", kind: "lens", match: /\batlas\b/i },
+  { id: "sigma", name: "Sigma", kind: "lens", match: /\bsigma\b/i },
+  { id: "dzofilm", name: "DZOFilm", kind: "lens", match: /\bdzo(film)?\b/i },
+  { id: "laowa", name: "Laowa", kind: "lens", match: /\blaowa\b/i },
+  { id: "kowa", name: "Kowa", kind: "lens", match: /\bkowa\b/i },
+  { id: "lomo", name: "LOMO", kind: "lens", match: /\blomo\b/i },
+];
+
+/** Marca reconocida en un texto de cámara u ópticas, o null. */
+export function detectBrand(text, kind) {
+  const t = clean(text);
+  if (!t) return null;
+  return BRANDS.find((b) => (b.kind === kind || b.kind === "both") && b.match.test(t)) || null;
+}
+
+/** Logos subidos en el admin: { arri: url, cooke: url, … } */
+export function getBrandLogos(site = {}) {
+  const out = {};
+  (Array.isArray(site.brand_logos) ? site.brand_logos : []).forEach((b) => {
+    const url = clean(b?.logo);
+    if (b?.brand && /^https?:\/\//i.test(url)) out[b.brand] = url;
+  });
+  return out;
+}
+
 export function creditRoleLabel(credit, lang = "es") {
   if (credit?.role === "other") return tr(credit.label, lang).trim() || tr(CREDIT_ROLES[CREDIT_ROLES.length - 1], lang);
   const role = CREDIT_ROLES.find((r) => r.id === credit?.role);
@@ -89,7 +171,7 @@ export function getProjectCredits(project, lang = "es") {
 export function emulsionBrand(name) {
   const n = clean(name).toLowerCase();
   if (/fuji|eterna|velvia|provia|superia/.test(n)) return "fuji";
-  if (/ilford|orwo|foma|hp5|fp4|delta|un54|n74/.test(n)) return "mono";
+  if (/ilford|orwo|foma|hp5|fp4|delta|un54|n74|double-x|tri-x|5222|7222|7266/.test(n)) return "mono";
   return "kodak";
 }
 
@@ -132,6 +214,11 @@ export function getDigitalLines(t = {}, lang = "es") {
   ].filter(Boolean);
 }
 
+function brandRow(label, text, kind) {
+  const brand = detectBrand(text, kind);
+  return brand ? { label, value: clean(text), brand: brand.id, brandName: brand.name } : { label, value: clean(text) };
+}
+
 /** Emulsión en «texto + código»: «Kodak Vision3 500T» + «5219», con el color del fabricante. */
 function emulsionLine(e) {
   const text = e.raw.replace(e.code, "").replace(/\s{2,}/g, " ").replace(/[\s·—-]+$/, "").trim();
@@ -155,8 +242,8 @@ export function getTechnicalNotes(project, lang = "es") {
   const digital = usesDigital ? getDigitalLines(t, lang) : [];
 
   const rows = [
-    clean(t.camera) && { label: sheetLabel("camera", lang), value: clean(t.camera) },
-    clean(t.lenses) && { label: sheetLabel("lenses", lang), value: clean(t.lenses) },
+    clean(t.camera) && brandRow(sheetLabel("camera", lang), t.camera, "camera"),
+    clean(t.lenses) && brandRow(sheetLabel("lenses", lang), t.lenses, "lens"),
     clean(t.aspect_ratio) && { label: sheetLabel("ratio", lang), value: clean(t.aspect_ratio) },
     support && { label: sheetLabel("medium", lang), value: support },
     emulsions.length > 0 && { label: sheetLabel("emulsion", lang), lines: emulsions.map(emulsionLine) },

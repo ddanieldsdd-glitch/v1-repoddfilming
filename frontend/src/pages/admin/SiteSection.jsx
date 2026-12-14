@@ -5,6 +5,7 @@ import { I18nField, ValidatedField, inputCls, textareaCls } from "./ValidatedFie
 import { AdminSection } from "./AdminSection";
 import { AboutGalleryField } from "./fields/AboutGalleryField";
 import { CollaboratorsField } from "./fields/CollaboratorsField";
+import { BrandLogosField } from "./fields/BrandLogosField";
 import { getAboutGalleryItems } from "../../lib/aboutGallery";
 import { SaveStatus } from "./SaveStatus";
 import { useAdminContent } from "./hooks/useAdminContent";
@@ -69,6 +70,15 @@ export const SiteSection = () => {
           />
           <p className="mt-2 text-[11px] text-neutral-500">Mejor vertical (retrato o still). Si la dejas vacía se usa la primera foto de About.</p>
         </div>
+      </div>
+
+      <h3 className="text-[11px] tracking-[0.24em] uppercase text-neutral-500 mb-4">Logos de cámaras y ópticas</h3>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-10">
+        <BrandLogosField
+          items={draft.site.brand_logos || []}
+          projects={content.projects || []}
+          onChange={(next) => updSite({ brand_logos: next })}
+        />
       </div>
 
       <h3 className="text-[11px] tracking-[0.24em] uppercase text-neutral-500 mb-4">Productoras colaboradoras</h3>
