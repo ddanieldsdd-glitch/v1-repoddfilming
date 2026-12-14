@@ -108,9 +108,9 @@ code {
   pointer-events: none;
   /* Grano con algo de cuerpo: motas grises de distinto tamaño e intensidad.
      A baja opacidad el negro sigue siendo negro y la textura solo se intuye. */
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.72' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='1.7' intercept='-0.5'/%3E%3CfeFuncG type='linear' slope='1.7' intercept='-0.5'/%3E%3CfeFuncB type='linear' slope='1.7' intercept='-0.5'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.72' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='1.9' intercept='-0.55'/%3E%3CfeFuncG type='linear' slope='1.9' intercept='-0.55'/%3E%3CfeFuncB type='linear' slope='1.9' intercept='-0.55'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
   background-size: 240px 240px;
-  opacity: 0.075;
+  opacity: 0.14;
   animation: film-grain-shift 0.8s steps(4) infinite;
   will-change: transform;
 }
