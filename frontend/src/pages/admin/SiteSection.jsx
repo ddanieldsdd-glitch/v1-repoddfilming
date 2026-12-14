@@ -4,6 +4,7 @@ import { Field } from "./fields/Field";
 import { I18nField, ValidatedField, inputCls, textareaCls } from "./ValidatedField";
 import { AdminSection } from "./AdminSection";
 import { AboutGalleryField } from "./fields/AboutGalleryField";
+import { CollaboratorsField } from "./fields/CollaboratorsField";
 import { getAboutGalleryItems } from "../../lib/aboutGallery";
 import { SaveStatus } from "./SaveStatus";
 import { useAdminContent } from "./hooks/useAdminContent";
@@ -55,6 +56,15 @@ export const SiteSection = () => {
           }
         />
         <I18nField multiline label="Texto" es={draft.about?.es} en={draft.about?.en} onChangeEs={(v) => updI18n("about", "es", v)} onChangeEn={(v) => updI18n("about", "en", v)} />
+      </div>
+
+      <h3 className="text-[11px] tracking-[0.24em] uppercase text-neutral-500 mb-4">Productoras colaboradoras</h3>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-10">
+        <CollaboratorsField
+          items={draft.site.collaborators || []}
+          onChange={(next) => updSite({ collaborators: next })}
+          errors={errors}
+        />
       </div>
 
       <h3 className="text-[11px] tracking-[0.24em] uppercase text-neutral-500 mb-4">SEO</h3>

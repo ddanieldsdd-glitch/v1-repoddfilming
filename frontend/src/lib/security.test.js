@@ -87,6 +87,8 @@ describe('assertSafePayload', () => {
     [{ projects: [{ links: [{ type: 'press', label: 'x', url: 'javascript:alert(1)' }] }] }],
     [{ projects: [{ stills: ['data:text/html,<script>'] }] }],
     [{ site: { social: { instagram: 'javascript:alert(1)' } } }],
+    [{ site: { collaborators: [{ name: 'x', logo: 'data:image/svg+xml,<svg onload=alert(1)>', url: '' }] } }],
+    [{ site: { collaborators: [{ name: 'x', logo: '', url: 'javascript:alert(1)' }] } }],
     [{ site: { $set: { x: 1 } } }],
     [{ 'site.name': 'x' }],
     [JSON.parse('{"__proto__": {"admin": true}}')],

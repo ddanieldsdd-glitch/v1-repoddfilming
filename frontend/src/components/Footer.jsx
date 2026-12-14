@@ -2,6 +2,8 @@ import { useLocation } from "react-router-dom";
 import { useContent, useLang } from "../lib/useContent";
 import { tr } from "../lib/i18n";
 import { safeHref } from "../lib/safeUrl";
+import { getCollaborators } from "../lib/collaborators";
+import { optimizeCloudinaryUrl } from "../lib/cloudinary";
 
 export const Footer = () => {
   const content = useContent();
@@ -15,6 +17,7 @@ export const Footer = () => {
   const instagram = safeHref(s.instagram);
   const vimeo = safeHref(s.vimeo);
   const year = new Date().getFullYear();
+  const collaborators = getCollaborators(content.site);
 
   return (
     <footer
@@ -45,6 +48,50 @@ export const Footer = () => {
           <a data-testid="footer-email" href={`mailto:${s.email}`} className="text-xs text-[var(--cinema-fg)] hover:opacity-60">Email ↗</a>
         </div>
       </div>
+      {collaborators.length > 0 && (
+        <div className="mt-12 md:mt-16 pt-8 border-t border-white/10" data-testid="footer-collaborators">
+          <p className="mb-6 text-[10px] font-medium tracking-[0.22em] uppercase text-white/40">
+            {lang === "es" ? "Productoras con las que he trabajado" : "Production companies I've worked with"}
+          </p>
+          <ul className="flex flex-wrap items-center gap-x-10 gap-y-6 md:gap-x-14">
+            {collaborators.map((c, i) => {
+              const inner = c.logo ? (
+                <img
+                  src={optimizeCloudinaryUrl(c.logo, { width: 320 })}
+                  alt={c.name}
+                  loading="lazy"
+                  decoding="async"
+                  className={`h-7 md:h-9 w-auto max-w-[9rem] md:max-w-[11rem] object-contain opacity-55 transition-opacity duration-300 group-hover:opacity-100 ${
+                    c.invert ? "[filter:grayscale(1)_brightness(0)_invert(1)]" : "grayscale group-hover:grayscale-0"
+                  }`}
+                />
+              ) : (
+                <span className="font-display text-lg md:text-xl font-light tracking-[-0.01em] text-white/55 transition-colors duration-300 group-hover:text-white">
+                  {c.name}
+                </span>
+              );
+              return (
+                <li key={`${c.name}-${i}`}>
+                  {c.href ? (
+                    <a
+                      href={c.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={c.name}
+                      aria-label={c.name}
+                      className="group block outline-none focus-visible:ring-1 focus-visible:ring-white/50 rounded"
+                    >
+                      {inner}
+                    </a>
+                  ) : (
+                    <span className="group block" title={c.name}>{inner}</span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
       <div className="mt-12 md:mt-16 pt-6 border-t border-white/10 flex flex-col md:flex-row justify-between gap-2 text-[10px] tracking-[0.14em] uppercase text-white/55">
         <span>© {year} {content.site.name}</span>
       </div>
