@@ -91,10 +91,10 @@ export default function About() {
           </div>
 
           {/* Grid principal */}
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-10 md:gap-12 lg:gap-14 md:items-stretch">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-10 md:gap-12 lg:gap-14 md:items-start">
 
-            {/* ── Columna foto: mismo alto que el texto de al lado ─────── */}
-            <div className="md:col-span-5">
+            {/* ── Columna foto: entera, fija mientras se lee el texto ─── */}
+            <div className="md:col-span-5 md:sticky md:top-28">
               {gallery.length > 0 && (
                 <AboutGallery
                   items={gallery}

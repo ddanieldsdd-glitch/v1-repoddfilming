@@ -58,6 +58,19 @@ export const SiteSection = () => {
         <I18nField multiline label="Texto" es={draft.about?.es} en={draft.about?.en} onChangeEs={(v) => updI18n("about", "es", v)} onChangeEn={(v) => updI18n("about", "en", v)} />
       </div>
 
+      <h3 className="text-[11px] tracking-[0.24em] uppercase text-neutral-500 mb-4">Contacto</h3>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-10">
+        <div>
+          <ImageUrlField
+            label="Imagen vertical de Contacto"
+            value={draft.site.contact_image || ""}
+            onChange={(url) => updSite({ contact_image: url })}
+            assetType="site"
+          />
+          <p className="mt-2 text-[11px] text-neutral-500">Mejor vertical (retrato o still). Si la dejas vacía se usa la primera foto de About.</p>
+        </div>
+      </div>
+
       <h3 className="text-[11px] tracking-[0.24em] uppercase text-neutral-500 mb-4">Productoras colaboradoras</h3>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-10">
         <CollaboratorsField

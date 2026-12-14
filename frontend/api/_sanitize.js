@@ -21,6 +21,7 @@ const URL_KEYS = new Set([
   'showreel_url',
   'logo_white',
   'about_image',
+  'contact_image',
   'logo',
   'url',
   'image',

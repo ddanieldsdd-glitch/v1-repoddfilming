@@ -1,13 +1,31 @@
+import { Link } from "react-router-dom";
 import { ArrowUpRight } from "lucide-react";
 import { useContent, useLang } from "../lib/useContent";
 import { T, tr } from "../lib/i18n";
 import { formatPhoneDisplay, telHref } from "../lib/utils";
 import { safeHref } from "../lib/safeUrl";
+import { optimizeCloudinaryUrl } from "../lib/cloudinary";
+import { getAboutGalleryItems } from "../lib/aboutGallery";
+
+/** Imagen vertical de Contacto: la elegida en el admin, o la primera de «Sobre mí». */
+export function getContactImage(site = {}) {
+  return safeHref(site.contact_image) || safeHref(getAboutGalleryItems(site)[0]?.url) || "";
+}
+
+const Row = ({ label, children }) => (
+  <div className="grid grid-cols-[7.5rem_1fr] items-baseline gap-4 border-b border-white/[0.08] py-3.5">
+    <span className="text-[10px] tracking-[0.2em] uppercase text-neutral-500">{label}</span>
+    <div className="min-w-0 text-[15px] text-neutral-200">{children}</div>
+  </div>
+);
 
 export default function Contact() {
   const content = useContent();
   const [lang] = useLang();
-  const s = content.site.social;
+  const site = content.site;
+  const s = site.social;
+  const es = lang === "es";
+  const image = getContactImage(site);
 
   const links = [
     { key: "instagram", label: "Instagram", href: safeHref(s.instagram) },
@@ -17,63 +35,78 @@ export default function Contact() {
   ].filter((l) => l.href);
 
   return (
-    <div data-testid="contact-page" className="cinema-page pt-28 sm:pt-32 md:pt-40 pb-32 min-h-screen transition-colors duration-500">
-      <div className="px-6 md:px-12 lg:px-16">
-        <p className="text-[11px] tracking-[0.18em] uppercase text-[var(--cinema-muted)] mb-7">
-          {tr(T.contact.title, lang)}
-        </p>
-        <h1 className="font-display text-2xl md:text-4xl lg:text-5xl tracking-[-0.03em] font-light leading-[1.1] max-w-4xl text-[var(--cinema-fg)]">
-          {tr(T.contact.intro, lang)}
-        </h1>
-
-        <div className="mt-16 md:mt-24 grid grid-cols-1 md:grid-cols-12 gap-10 md:gap-16">
-          <div className="md:col-span-7 space-y-7 md:space-y-8">
-            <div>
-              <p className="text-[11px] tracking-[0.16em] uppercase text-[var(--cinema-muted)] mb-4">
-                {tr(T.contact.email, lang)}
-              </p>
-              <a
-                href={`mailto:${s.email}`}
-                data-testid="contact-email-link"
-                className="font-display text-2xl md:text-4xl lg:text-5xl tracking-[-0.03em] font-light text-[var(--cinema-fg)] hover:opacity-60 transition break-words inline-block"
-              >
-                {s.email}
-              </a>
+    <div data-testid="contact-page" className="cinema-page pt-24 md:pt-28 pb-16 md:pb-20 min-h-screen">
+      <div className="px-4 sm:px-6 md:px-12 lg:px-16 grid grid-cols-1 md:grid-cols-12 gap-10 md:gap-14 lg:gap-20 md:items-start">
+        {/* ── Imagen vertical a toda altura ──────────────────────── */}
+        {image && (
+          <div className="md:col-span-5 md:sticky md:top-24">
+            <div className="relative h-[52svh] md:h-[calc(100svh-8.5rem)] overflow-hidden rounded-[0.375rem] md:rounded-[0.5rem] bg-neutral-950">
+              <img
+                src={optimizeCloudinaryUrl(image, { width: 1200 })}
+                alt={site.name || ""}
+                data-testid="contact-image"
+                className="absolute inset-0 h-full w-full object-cover"
+              />
             </div>
+          </div>
+        )}
+
+        {/* ── Datos ──────────────────────────────────────────────── */}
+        <div className={`${image ? "md:col-span-7" : "md:col-span-8"} md:pt-6 lg:pt-10`}>
+          <p className="text-[11px] font-medium tracking-[0.22em] uppercase text-neutral-500 mb-5">
+            {tr(T.contact.title, lang)}
+          </p>
+          <h1 className="font-display text-2xl md:text-3xl lg:text-4xl tracking-[-0.03em] font-light leading-[1.15] max-w-xl text-[var(--cinema-fg)]">
+            {tr(T.contact.intro, lang)}
+          </h1>
+
+          <a
+            href={`mailto:${s.email}`}
+            data-testid="contact-email-link"
+            className="group mt-10 md:mt-14 inline-flex max-w-full items-baseline gap-3 font-display text-[1.6rem] sm:text-4xl lg:text-5xl tracking-[-0.035em] font-light text-white"
+          >
+            <span className="min-w-0 break-all sm:break-normal border-b border-white/20 pb-1 transition-colors duration-300 group-hover:border-white">
+              {s.email}
+            </span>
+            <ArrowUpRight className="h-5 w-5 shrink-0 text-white/40 transition group-hover:text-white group-hover:-translate-y-0.5 group-hover:translate-x-0.5" strokeWidth={1.5} />
+          </a>
+
+          <div className="mt-10 md:mt-14 border-t border-white/[0.08]">
             {s.phone && (
-              <div>
-                <p className="text-[11px] tracking-[0.16em] uppercase text-[var(--cinema-muted)] mb-4">
-                  {tr(T.contact.phone, lang)}
-                </p>
-                <a
-                  href={telHref(s.phone)}
-                  data-testid="contact-phone-link"
-                  className="text-sm md:text-base tracking-tight font-light text-neutral-700 dark:text-neutral-300 hover:text-black dark:hover:text-white transition inline-block whitespace-nowrap"
-                >
+              <Row label={tr(T.contact.phone, lang)}>
+                <a href={telHref(s.phone)} data-testid="contact-phone-link" className="whitespace-nowrap hover:text-white transition-colors">
                   {formatPhoneDisplay(s.phone)}
                 </a>
-              </div>
+              </Row>
             )}
-          </div>
-          <div className="md:col-span-5">
-            <p className="text-[11px] tracking-[0.16em] uppercase text-[var(--cinema-muted)] mb-4">
-              {tr(T.contact.follow, lang)}
-            </p>
-            <div className="flex flex-col gap-3">
-              {links.map((l) => (
-                <a
-                  key={l.key}
-                  href={l.href}
-                  target="_blank"
-                  rel="noreferrer"
-                  data-testid={`contact-${l.key}`}
-                  className="group inline-flex items-center justify-between border-b border-black/10 dark:border-white/10 py-3 hover:border-black dark:hover:border-white transition"
-                >
-                  <span className="text-base text-black dark:text-white">{l.label}</span>
-                  <ArrowUpRight className="w-4 h-4 text-black dark:text-white opacity-40 group-hover:opacity-100 group-hover:translate-x-1 transition" strokeWidth={1.5} />
-                </a>
-              ))}
-            </div>
+            {site.location && <Row label={es ? "Base" : "Based in"}>{tr(site.location, lang)}</Row>}
+            {links.length > 0 && (
+              <Row label={tr(T.contact.follow, lang)}>
+                <div className="flex flex-wrap gap-x-5 gap-y-1.5">
+                  {links.map((l) => (
+                    <a
+                      key={l.key}
+                      href={l.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-testid={`contact-${l.key}`}
+                      className="group inline-flex items-center gap-1 hover:text-white transition-colors"
+                    >
+                      {l.label}
+                      <ArrowUpRight className="h-3 w-3 text-white/35 transition group-hover:text-white" strokeWidth={1.5} />
+                    </a>
+                  ))}
+                </div>
+              </Row>
+            )}
+            {site.showreel_url && (
+              <Row label="Showreel">
+                <Link to="/showreel" className="group inline-flex items-center gap-1 hover:text-white transition-colors">
+                  {es ? "Ver showreel" : "Watch showreel"}
+                  <ArrowUpRight className="h-3 w-3 text-white/35 transition group-hover:text-white" strokeWidth={1.5} />
+                </Link>
+              </Row>
+            )}
           </div>
         </div>
       </div>
