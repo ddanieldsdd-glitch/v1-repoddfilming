@@ -383,6 +383,9 @@ function buildStaticBodyHtml(pathname, content, embedHtml = '') {
       t.aspect_ratio && `Relación de aspecto: ${esc(t.aspect_ratio)}`,
       usesFilm && t.gauge && `Película: ${esc(t.gauge)}`,
       emulsions.length && `Emulsión: ${esc(emulsions.join(', '))}`,
+      t.medium !== 'film' && (t.recording || t.log) &&
+        `Grabación: ${esc([t.recording, t.log].map((x) => String(x || '').trim()).filter(Boolean).join(' · '))}`,
+      t.medium !== 'film' && t.iso && `ISO base: ${esc(t.iso)}`,
       !t.camera && project.format && `Captura: ${esc(tr(project.format))}`,
     ].filter(Boolean);
     return `<main id="seo-static-content" style="max-width:960px;margin:2rem auto;padding:0 1.5rem;color:#fff;font-family:system-ui,sans-serif">

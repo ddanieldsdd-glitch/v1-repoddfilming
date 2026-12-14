@@ -15,7 +15,7 @@ import { getProjectVideoUrl, buildProjectVideoGraph } from "../lib/videoSeo";
 import { getDetailRecognitions } from "../lib/recognitions";
 import { getProjectLinks, linkHost, linkTypeLabel } from "../lib/projectLinks";
 import { getProjectCredits, getTechnicalNotes, creditRoleLabel, sheetLabel } from "../lib/projectSheet";
-import { EmulsionCard } from "../components/EmulsionCard";
+import { CodedLines } from "../components/CodedLines";
 
 const LINK_ICONS = { press: Newspaper, festival: Award, other: Link2 };
 import { getVimeoPosterUrl } from "../lib/vimeo";
@@ -623,28 +623,18 @@ export default function ProjectDetail() {
                 <h2 className="mb-4 text-[11px] font-medium tracking-[0.22em] uppercase text-neutral-500">
                   {sheetLabel("technical", lang)}
                 </h2>
-                {technical.rows.length > 0 && (
-                  <dl className="grid grid-cols-[minmax(7rem,auto)_1fr] gap-x-6">
-                    {technical.rows.map((r) => (
-                      <div key={r.label} className="contents">
-                        <dt className="py-2 border-b border-white/[0.06] text-[10px] tracking-[0.2em] uppercase text-neutral-500 leading-[1.9]">
-                          {r.label}
-                        </dt>
-                        <dd className="py-2 border-b border-white/[0.06] text-[13px] leading-snug text-neutral-200">{r.value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
-                {technical.emulsions.length > 0 && (
-                  <div className="mt-6">
-                    <p className="mb-1 text-[10px] tracking-[0.2em] uppercase text-neutral-500">
-                      {sheetLabel("emulsion", lang)}
-                    </p>
-                    {technical.emulsions.map((e, i) => (
-                      <EmulsionCard key={`${e.raw}-${i}`} emulsion={e} gauge={technical.gauge} label={sheetLabel("emulsion", lang)} />
-                    ))}
-                  </div>
-                )}
+                <dl className="grid grid-cols-[minmax(7rem,auto)_1fr] gap-x-6">
+                  {technical.rows.map((r) => (
+                    <div key={r.label} className="contents">
+                      <dt className="py-2 border-b border-white/[0.06] text-[10px] tracking-[0.2em] uppercase text-neutral-500 leading-[1.9]">
+                        {r.label}
+                      </dt>
+                      <dd className="py-2 border-b border-white/[0.06] text-[13px] leading-snug text-neutral-200">
+                        {r.lines ? <CodedLines lines={r.lines} /> : r.value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
               </div>
             )}
           </div>

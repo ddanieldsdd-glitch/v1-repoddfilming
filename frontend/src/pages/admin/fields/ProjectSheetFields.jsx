@@ -99,9 +99,17 @@ export const TechnicalNotesField = ({ value = {}, onChange }) => {
         </select>
       </Field>
       {t.medium !== "film" && (
-        <Field label="Grabación digital">
-          <input className={inputCls} placeholder="p. ej. 4K XAVC S-I · S-Log3" value={t.recording || ""} onChange={(e) => set({ recording: e.target.value })} />
-        </Field>
+        <>
+          <Field label="Grabación digital (formato)">
+            <input className={inputCls} placeholder="p. ej. ARRIRAW 4.5K / 4K XAVC S-I" value={t.recording || ""} onChange={(e) => set({ recording: e.target.value })} />
+          </Field>
+          <Field label="Curva de color (sale en azul)">
+            <input className={inputCls} placeholder="p. ej. LogC4 / S-Log3" value={t.log || ""} onChange={(e) => set({ log: e.target.value })} />
+          </Field>
+          <Field label="ISO base">
+            <input className={inputCls} inputMode="numeric" placeholder="p. ej. 800" value={t.iso || ""} onChange={(e) => set({ iso: e.target.value })} />
+          </Field>
+        </>
       )}
       {usesFilm && (
         <>
@@ -120,7 +128,7 @@ export const TechnicalNotesField = ({ value = {}, onChange }) => {
               onBlur={(e) => set({ emulsions: e.target.value.split("\n").map((x) => x.trim()).filter(Boolean) })}
             />
             <span className="mt-1 block text-[11px] text-neutral-500">
-              Escribe marca, nombre y código (p. ej. «Kodak Vision3 500T 5219»): la web los usa para la tarjeta. Ejemplos: {EMULSIONS.slice(0, 3).join(" · ")}
+              Escribe marca, nombre y código (p. ej. «Kodak Vision3 500T 5219»): el código (5219) sale en el color del fabricante. Ejemplos: {EMULSIONS.slice(0, 3).join(" · ")}
             </span>
           </Field>
         </>

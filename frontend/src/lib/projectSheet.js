@@ -4,7 +4,7 @@ import { tr } from "./i18n";
  * Créditos y notas técnicas de un proyecto.
  *
  * project.credits   = [{ role, name, label?: { es, en } }]   (label solo con role "other")
- * project.technical = { camera, lenses, aspect_ratio, medium, gauge, recording, emulsions: [] }
+ * project.technical = { camera, lenses, aspect_ratio, medium, gauge, recording, log, iso, emulsions: [] }
  *
  * Proyectos antiguos sin estos campos siguen funcionando: los créditos salen de
  * director / production_company y la cámara del campo «format» (Captura).
@@ -43,6 +43,7 @@ const T_SHEET = {
   ratio: { es: "Relación de aspecto", en: "Aspect ratio" },
   medium: { es: "Soporte", en: "Medium" },
   recording: { es: "Grabación", en: "Recording" },
+  iso: { es: "Sensibilidad base", en: "Base sensitivity" },
   capture: { es: "Captura", en: "Capture" },
   emulsion: { es: "Emulsión", en: "Film stock" },
 };
@@ -109,19 +110,57 @@ export function parseEmulsion(name) {
   return { raw, stock: stock || raw, code, speed, brand: emulsionBrand(raw) };
 }
 
-/** Notas técnicas listas para pintar: filas de texto + emulsiones. */
+/**
+ * Grabación digital en líneas «texto + código»: formato con su curva de color
+ * (p. ej. «ARRIRAW 4.5K» + «LOGC4») y, si la hay, la sensibilidad base.
+ * Sin curva propia, «4K XAVC S-I · S-Log3» separa el último tramo como código.
+ */
+export function getDigitalLines(t = {}, lang = "es") {
+  let text = clean(t.recording);
+  let code = clean(t.log);
+  if (!code && text.includes("·")) {
+    const parts = text.split("·").map((x) => x.trim()).filter(Boolean);
+    if (parts.length > 1) {
+      code = parts.pop();
+      text = parts.join(" · ");
+    }
+  }
+  const iso = clean(t.iso).replace(/\s*iso\s*/i, "");
+  return [
+    (text || code) && { text: text || code, code: text ? code : "", tone: "digital" },
+    iso && { text: sheetLabel("iso", lang), code: `${iso} ISO`, tone: "digital" },
+  ].filter(Boolean);
+}
+
+/** Emulsión en «texto + código»: «Kodak Vision3 500T» + «5219», con el color del fabricante. */
+function emulsionLine(e) {
+  const text = e.raw.replace(e.code, "").replace(/\s{2,}/g, " ").replace(/[\s·—-]+$/, "").trim();
+  return { text: text || e.raw, code: e.code, tone: e.brand };
+}
+
+/**
+ * Notas técnicas listas para pintar. Cada fila tiene `value` (texto) o `lines`
+ * (emulsiones / grabación digital, con el código resaltado en color).
+ */
 export function getTechnicalNotes(project, lang = "es") {
   const t = project?.technical || {};
   const medium = MEDIUMS.find((m) => m.id === t.medium);
   const usesFilm = t.medium === "film" || t.medium === "mixed";
+  const usesDigital = t.medium !== "film";
   const support = [medium && (medium[lang] || medium.es), usesFilm && clean(t.gauge)].filter(Boolean).join(" · ");
+
+  const emulsions = usesFilm
+    ? (Array.isArray(t.emulsions) ? t.emulsions : []).map(clean).filter(Boolean).map(parseEmulsion)
+    : [];
+  const digital = usesDigital ? getDigitalLines(t, lang) : [];
 
   const rows = [
     clean(t.camera) && { label: sheetLabel("camera", lang), value: clean(t.camera) },
     clean(t.lenses) && { label: sheetLabel("lenses", lang), value: clean(t.lenses) },
     clean(t.aspect_ratio) && { label: sheetLabel("ratio", lang), value: clean(t.aspect_ratio) },
     support && { label: sheetLabel("medium", lang), value: support },
-    clean(t.recording) && { label: sheetLabel("recording", lang), value: clean(t.recording) },
+    emulsions.length > 0 && { label: sheetLabel("emulsion", lang), lines: emulsions.map(emulsionLine) },
+    digital.length > 0 && { label: sheetLabel("recording", lang), lines: digital },
   ].filter(Boolean);
 
   // Proyectos antiguos: solo tenían «Captura» (p. ej. "ARRIFLEX 435 · Cooke mini S4").
@@ -129,14 +168,11 @@ export function getTechnicalNotes(project, lang = "es") {
     rows.push({ label: sheetLabel("capture", lang), value: clean(project.format) });
   }
 
-  const emulsions = usesFilm
-    ? (Array.isArray(t.emulsions) ? t.emulsions : []).map(clean).filter(Boolean).map(parseEmulsion)
-    : [];
   return { rows, emulsions, gauge: usesFilm ? clean(t.gauge) : "" };
 }
 
 /** ¿Tiene el proyecto ficha técnica propia (no solo el campo antiguo «Captura»)? */
 export function hasOwnTechnicalNotes(project) {
   const t = project?.technical || {};
-  return ["camera", "lenses", "aspect_ratio", "medium", "recording"].some((k) => clean(t[k]));
+  return ["camera", "lenses", "aspect_ratio", "medium", "recording", "log", "iso"].some((k) => clean(t[k]));
 }
