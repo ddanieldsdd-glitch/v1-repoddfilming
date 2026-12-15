@@ -20,6 +20,9 @@ export function validateProject(project, allProjects = []) {
   if (project.external_link && !URL_RE.test(project.external_link)) {
     errors.external_link = "Introduce una URL válida";
   }
+  if (project.watch_link && !URL_RE.test(project.watch_link)) {
+    errors.watch_link = "Introduce una URL válida";
+  }
   (Array.isArray(project.links) ? project.links : []).forEach((link, i) => {
     const label = String(link?.label || "").trim();
     const url = String(link?.url || "").trim();

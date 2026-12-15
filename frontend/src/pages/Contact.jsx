@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight } from "lucide-react";
 import { useContent, useLang } from "../lib/useContent";
@@ -5,11 +6,18 @@ import { T, tr } from "../lib/i18n";
 import { formatPhoneDisplay, telHref } from "../lib/utils";
 import { safeHref } from "../lib/safeUrl";
 import { optimizeCloudinaryUrl } from "../lib/cloudinary";
-import { getAboutGalleryItems } from "../lib/aboutGallery";
+import { getContactImages } from "../lib/contactImages";
 
-/** Imagen vertical de Contacto: la elegida en el admin, o la primera de «Sobre mí». */
-export function getContactImage(site = {}) {
-  return safeHref(site.contact_image) || safeHref(getAboutGalleryItems(site)[0]?.url) || "";
+/** Con varias fotos, pasa de una a otra con un fundido lento. */
+function useRotation(count, ms = 6500) {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (count < 2) return undefined;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return undefined;
+    const t = setInterval(() => setI((v) => (v + 1) % count), ms);
+    return () => clearInterval(t);
+  }, [count, ms]);
+  return count ? i % count : 0;
 }
 
 const Row = ({ label, children }) => (
@@ -25,7 +33,9 @@ export default function Contact() {
   const site = content.site;
   const s = site.social;
   const es = lang === "es";
-  const image = getContactImage(site);
+  const images = getContactImages(site, content.projects || []);
+  const active = useRotation(images.length);
+  const image = images[0];
 
   const links = [
     { key: "instagram", label: "Instagram", href: safeHref(s.instagram) },
@@ -41,12 +51,18 @@ export default function Contact() {
         {image && (
           <div className="md:col-span-5 md:sticky md:top-24">
             <div className="relative h-[52svh] md:h-[calc(100svh-8.5rem)] overflow-hidden rounded-[0.375rem] md:rounded-[0.5rem] bg-neutral-950">
-              <img
-                src={optimizeCloudinaryUrl(image, { width: 1200 })}
-                alt={site.name || ""}
-                data-testid="contact-image"
-                className="absolute inset-0 h-full w-full object-cover"
-              />
+              {images.map((url, i) => (
+                <img
+                  key={url}
+                  src={optimizeCloudinaryUrl(url, { width: 1200 })}
+                  alt={i === active ? site.name || "" : ""}
+                  aria-hidden={i !== active}
+                  style={{ transitionDuration: "1600ms" }}
+                  loading={i === 0 ? "eager" : "lazy"}
+                  data-testid={i === 0 ? "contact-image" : undefined}
+                  className={`absolute inset-0 h-full w-full object-cover transition-opacity ease-out ${i === active ? "opacity-100" : "opacity-0"}`}
+                />
+              ))}
             </div>
           </div>
         )}

@@ -4,7 +4,6 @@ import { ArrowLeft, ArrowUpRight, Award, Link2, Newspaper } from "lucide-react";
 import { useContent, useLang } from "../lib/useContent";
 import { T, tr } from "../lib/i18n";
 import { VideoPlayer } from "../components/VideoPlayer";
-import { safeHref } from "../lib/safeUrl";
 import { getActiveCategories } from "../lib/contentStore";
 import { ProjectCard } from "../components/ProjectCard";
 import { CategoryExploreLinks } from "../components/CategoryExploreLinks";
@@ -16,18 +15,20 @@ import { getDetailRecognitions } from "../lib/recognitions";
 import { getProjectLinks, linkHost, linkTypeLabel } from "../lib/projectLinks";
 import { getProjectCredits, getTechnicalNotes, getBrandLogos, sheetLabel } from "../lib/projectSheet";
 import { CodedLines } from "../components/CodedLines";
+import { WatchBlock } from "../components/WatchBlock";
+import { getWatchLinks } from "../lib/watchLinks";
 
 const LINK_ICONS = { press: Newspaper, festival: Award, other: Link2 };
 
 /** Filas «etiqueta → valor» de créditos y notas técnicas. */
 const SheetList = ({ rows }) => (
-  <dl className="grid grid-cols-[7.5rem_1fr] sm:grid-cols-[minmax(6.5rem,auto)_1fr] gap-x-4 sm:gap-x-5 border-t border-white/[0.06]">
+  <dl className="grid grid-cols-1 sm:grid-cols-[minmax(6.5rem,auto)_1fr] sm:gap-x-5 border-t border-white/[0.06]">
     {rows.map((r) => (
       <div key={r.label} className="contents">
-        <dt className="py-2 border-b border-white/[0.06] text-[10px] tracking-[0.2em] uppercase text-neutral-500 leading-[1.9]">
+        <dt className="pt-3 sm:py-2 sm:border-b border-white/[0.06] text-[10px] tracking-[0.2em] uppercase text-neutral-500 leading-[1.9]">
           {r.label}
         </dt>
-        <dd className="py-2 border-b border-white/[0.06] text-[13px] leading-snug text-neutral-200 min-w-0">{r.value}</dd>
+        <dd className="pt-0.5 pb-3 sm:py-2 border-b border-white/[0.06] text-[14px] sm:text-[13px] leading-snug text-neutral-200 min-w-0">{r.value}</dd>
       </div>
     ))}
   </dl>
@@ -305,7 +306,6 @@ export default function ProjectDetail() {
   }
 
   const catLabel = getActiveCategories(projects).find((c) => c.id === project.category)?.[lang] || "";
-  const externalLink = safeHref(project.external_link);
   const hasStills = project.stills && project.stills.length > 0;
   const hasBts = project.bts && project.bts.length > 0;
   const detailRecognitions = getDetailRecognitions(project);
@@ -324,6 +324,9 @@ export default function ProjectDetail() {
   const technical = getTechnicalNotes(project, lang);
   const hasSheet = credits.length > 0 || technical.rows.length > 0;
   const brandLogos = getBrandLogos(content.site);
+  const watchLinks = getWatchLinks(project);
+  // En móvil el cartel vive como miniatura dentro de «Dónde verla».
+  const posterInBlock = watchLinks.length > 0 || hasBts;
 
   return (
     // key por slug: al saltar entre proyectos se monta todo de nuevo y el
@@ -417,7 +420,7 @@ export default function ProjectDetail() {
 
         {/* Cartel grande, fijo mientras se lee la ficha */}
         {project.poster && (
-          <div className="w-[62%] max-w-[260px] md:w-full md:max-w-none md:col-start-1 md:row-start-1 md:row-span-2 md:sticky md:top-24">
+          <div className={`${posterInBlock ? "hidden md:block" : "w-[45%] max-w-[200px]"} md:w-full md:max-w-none md:col-start-1 md:row-start-1 md:row-span-2 md:sticky md:top-24`}>
               <button
                 type="button"
                 onClick={() => openLightbox([project.poster], 0, "poster")}
@@ -533,43 +536,14 @@ export default function ProjectDetail() {
             </div>
           )}
 
-          {(externalLink || hasBts) && (
-          <div className="mt-6 flex flex-wrap gap-2.5 items-center">
-            {externalLink && (
-              <a
-                href={externalLink}
-                target="_blank"
-                rel="noreferrer"
-                data-testid="project-external-link"
-                className="rounded-full border border-white/15 px-4 py-1.5 text-[11px] tracking-[0.24em] uppercase text-white/70 hover:text-white hover:border-white/40 transition inline-flex items-center gap-1.5"
-              >
-                {tr(T.project.external, lang)}
-                <ArrowUpRight className="w-3 h-3" strokeWidth={1.5} />
-              </a>
-            )}
-            {hasBts && (
-              <button
-                type="button"
-                onClick={() => openLightbox(project.bts, 0, "bts")}
-                className="group inline-flex items-center overflow-hidden rounded-full border border-white/15 hover:border-white/35 transition-all duration-300 outline-none focus:outline-none focus:ring-0"
-                style={{ WebkitTapHighlightColor: "transparent" }}
-                aria-label={`Ver BTS (${project.bts.length})`}
-              >
-                <div className="h-7 w-11 overflow-hidden flex-shrink-0">
-                  <img
-                    src={oimg(project.bts[0], IMG.stillThumb)}
-                    alt=""
-                    loading="lazy"
-                    className="h-full w-full object-cover grayscale group-hover:grayscale-0 transition-all duration-500"
-                  />
-                </div>
-                <span className="px-3 text-[11px] tracking-[0.24em] uppercase text-white/65 group-hover:text-white transition-colors duration-200 whitespace-nowrap">
-                  BTS · {project.bts.length}
-                </span>
-              </button>
-            )}
-          </div>
-          )}
+          <WatchBlock
+            links={watchLinks}
+            poster={project.poster}
+            bts={project.bts || []}
+            logos={brandLogos}
+            lang={lang}
+            onOpenBts={() => openLightbox(project.bts, 0, "bts")}
+          />
 
           {hasSheet && (
             <div className="mt-10 md:mt-12 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-12">
