@@ -38,30 +38,49 @@ export function detectPlatform(href) {
   return PLATFORMS.find((p) => p.match.test(host)) || null;
 }
 
+/** Imágenes automáticas de los enlaces: un fotograma distinto para cada uno. */
+export function getAutoLinkImages(project = {}) {
+  const stills = (Array.isArray(project.stills) ? project.stills : []).map(safeHref).filter(Boolean);
+  const poster = safeHref(project.poster) || "";
+  return {
+    watch: stills[0] || poster,
+    external: stills[1] || poster || stills[0] || "",
+  };
+}
+
 /**
- * Enlaces del bloque «Dónde verla», en orden:
- *  1. watch_link → «Ver en {plataforma}» (destacado)
- *  2. external_link → IMDb / Letterboxd… si se reconoce; si es una plataforma de
- *     visionado y no hay watch_link, pasa a ser el de visionado; si no, «Web del proyecto».
+ * Enlaces de visionado y ficha, en orden:
+ *  1. watch_link → plataforma de visionado
+ *  2. external_link → IMDb / Letterboxd… o la web del proyecto; si es una plataforma
+ *     de visionado y no hay watch_link, hace de visionado.
+ * El aspecto de cada uno va en project.link_display.{watch,external}.
  */
 export function getWatchLinks(project = {}) {
-  const out = [];
   const watch = safeHref(project.watch_link);
   const external = safeHref(project.external_link);
-  const extPlatform = external ? detectPlatform(external) : null;
+  const auto = getAutoLinkImages(project);
+  const build = (slot, href, role) => {
+    const display = project.link_display?.[slot] || {};
+    return {
+      role,
+      href,
+      platform: detectPlatform(href),
+      host: hostOf(href),
+      style: display.style || "",
+      image: safeHref(display.image) || auto[slot],
+      logo: safeHref(display.logo) || "",
+    };
+  };
 
-  if (watch) {
-    out.push({ role: "watch", href: watch, platform: detectPlatform(watch), host: hostOf(watch) });
-  } else if (external && extPlatform?.kind === "watch") {
-    out.push({ role: "watch", href: external, platform: extPlatform, host: hostOf(external) });
-  }
-  if (external && external !== watch && !(extPlatform?.kind === "watch" && !watch)) {
-    out.push({
-      role: extPlatform ? "info" : "site",
-      href: external,
-      platform: extPlatform,
-      host: hostOf(external),
-    });
-  }
+  const out = [];
+  if (watch) out.push(build("watch", watch, "watch"));
+  if (external && external !== watch) out.push(build("external", external, externalRole(external, watch)));
   return out;
+}
+
+/** Papel del enlace de ficha: "watch", "info" o "site". */
+export function externalRole(external, watch) {
+  const platform = detectPlatform(external);
+  if (!platform) return "site";
+  return platform.kind === "watch" && !watch ? "watch" : platform.kind;
 }

@@ -8,6 +8,7 @@ import { UrlListField } from "./fields/UrlListField";
 import { RecognitionsField } from "./fields/RecognitionsField";
 import { ProjectLinksField } from "./fields/ProjectLinksField";
 import { CreditsField, TechnicalNotesField } from "./fields/ProjectSheetFields";
+import { WatchLinksField } from "./fields/WatchLinksField";
 import { I18nField, ValidatedField, inputCls } from "./ValidatedField";
 import { projectVimeoPreview, previewCropGuideUrl } from "./lib/previewHelpers";
 
@@ -124,15 +125,12 @@ export const ProjectForm = ({ value, onChange, errors = {} }) => {
           </div>
         )}
         <ImageUrlField label="Póster" testId="form-poster" value={value.poster || ""} onChange={(url) => update({ poster: url })} projectSlug={projectSlug} assetType="poster" onUploadStart={ensureSlug} />
-        <ValidatedField label="Dónde verla (Filmin, Vimeo, YouTube, Movistar+…)" error={errors.watch_link}>
-          <input className={inputCls} placeholder="https://www.filmin.es/pelicula/…" value={value.watch_link || ""} onChange={(e) => update({ watch_link: e.target.value })} />
-        </ValidatedField>
-        <ValidatedField label="Ficha (IMDb, Letterboxd…) o web del proyecto" error={errors.external_link}>
-          <input className={inputCls} placeholder="https://www.imdb.com/title/…" value={value.external_link || ""} onChange={(e) => update({ external_link: e.target.value })} />
-        </ValidatedField>
-        <p className="md:col-span-2 -mt-2 text-[11px] text-neutral-500">
-          La web reconoce la plataforma por la dirección y pone su logo (súbelo una vez en Sitio → Logos). En la ficha salen en el bloque «Dónde verla», con el cartel como imagen.
-        </p>
+      </Block>
+
+      <Block title="Enlaces: ver el proyecto y ficha">
+        <div className="md:col-span-2">
+          <WatchLinksField value={value} onChange={update} errors={errors} projectSlug={projectSlug} onUploadStart={ensureSlug} />
+        </div>
       </Block>
 
       <Block title="Textos">

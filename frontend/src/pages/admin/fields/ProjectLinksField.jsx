@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { LINK_TYPES, emptyProjectLink } from "../../../lib/projectLinks";
-import { ImageUrlField } from "./ImageUrlField";
+import { LINK_TYPES, emptyProjectLink, linkTypeLabel } from "../../../lib/projectLinks";
+import { LinkStyleField } from "./LinkStyleField";
 import { inputCls } from "../styles";
 
 const smallBtn =
@@ -58,7 +58,7 @@ export const ProjectLinksField = ({ items = [], onChange, errors = {}, projectSl
   return (
     <div className="space-y-3" data-testid="admin-project-links">
       <p className="text-[11px] text-neutral-500">
-        Artículos de revistas, selecciones en festivales, entrevistas… Se muestran en la ficha como botones con una miniatura de la web. «Sacar de la web» toma la imagen de vista previa de esa página; si no tiene, sube una a mano.
+        Artículos de revistas, selecciones en festivales, entrevistas… Se muestran en la ficha como botones con una miniatura de la web. «Sacar imagen de la web» toma la imagen de vista previa de esa página; si no tiene, sube una a mano.
       </p>
 
       {list.map((item, i) => (
@@ -105,22 +105,22 @@ export const ProjectLinksField = ({ items = [], onChange, errors = {}, projectSl
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3 items-end">
-            <ImageUrlField
-              label="Miniatura"
-              value={item.image || ""}
-              onChange={(image) => set(i, { image })}
+          <div className="grid grid-cols-1 gap-3">
+            <LinkStyleField
+              value={{ style: item.style, image: item.image, logo: item.logo }}
+              onChange={(next) => set(i, next)}
+              labelFor={() => item.label || "Nombre"}
+              prefix={linkTypeLabel(item.type)}
               projectSlug={projectSlug}
-              assetType="links"
               onUploadStart={onUploadStart}
             />
             <button
               type="button"
-              className="border border-white/20 px-3 py-2 text-[10px] uppercase tracking-[0.18em] hover:border-white/50 disabled:opacity-40 md:mb-3"
+              className="border border-white/20 px-3 py-2 text-[10px] uppercase tracking-[0.18em] hover:border-white/50 disabled:opacity-40 justify-self-start"
               onClick={() => grabPreview(i)}
               disabled={loadingIndex !== null}
             >
-              {loadingIndex === i ? "Buscando…" : "Sacar de la web"}
+              {loadingIndex === i ? "Buscando…" : "Sacar imagen de la web"}
             </button>
           </div>
         </div>

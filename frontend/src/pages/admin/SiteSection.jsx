@@ -5,6 +5,7 @@ import { I18nField, ValidatedField, inputCls, textareaCls } from "./ValidatedFie
 import { AdminSection } from "./AdminSection";
 import { AboutGalleryField } from "./fields/AboutGalleryField";
 import { CollaboratorsField } from "./fields/CollaboratorsField";
+import { SiteLinkStyleField } from "./fields/SiteLinkStyleField";
 import { UrlListField } from "./fields/UrlListField";
 import { BrandLogosField } from "./fields/BrandLogosField";
 import { getAboutGalleryItems } from "../../lib/aboutGallery";
@@ -73,6 +74,11 @@ export const SiteSection = () => {
             Independientes de las de About. Mejor verticales (retrato o still). Con varias, van pasando con un fundido lento. Vacío: se usa un still de un proyecto.
           </p>
         </div>
+      </div>
+
+      <h3 className="text-[11px] tracking-[0.24em] uppercase text-neutral-500 mb-4">Aspecto de los enlaces externos</h3>
+      <div className="mb-10">
+        <SiteLinkStyleField site={draft.site} projects={content.projects || []} onChange={(link_style) => updSite({ link_style })} />
       </div>
 
       <h3 className="text-[11px] tracking-[0.24em] uppercase text-neutral-500 mb-4">Logos de cámaras, ópticas y plataformas</h3>

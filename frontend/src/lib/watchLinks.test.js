@@ -1,4 +1,5 @@
-import { detectPlatform, getWatchLinks } from "./watchLinks";
+import { detectPlatform, getWatchLinks, getAutoLinkImages } from "./watchLinks";
+import { resolveLinkVisual, watchLinkLabel } from "./linkStyles";
 import { getContactImages } from "./contactImages";
 
 describe("detectPlatform", () => {
@@ -48,5 +49,31 @@ describe("getContactImages", () => {
     expect(getContactImages({ contact_images: [still, about], contact_image: about })).toEqual([still, about]);
     expect(getContactImages({ contact_image: still })).toEqual([still]);
     expect(getContactImages({})).toEqual([]);
+  });
+});
+
+describe("link appearance", () => {
+  const img = "https://res.cloudinary.com/a/i.jpg";
+  const logo = "https://res.cloudinary.com/a/l.png";
+  test("defaults to logo over image; link style beats the site style", () => {
+    expect(resolveLinkVisual({ image: img, logo })).toMatchObject({ style: "logo_image", image: img, logo, hasMark: true });
+    expect(resolveLinkVisual({ siteStyle: "text", image: img, logo })).toMatchObject({ image: "", logo: "", icon: false });
+    expect(resolveLinkVisual({ style: "image", siteStyle: "text", image: img, logo })).toMatchObject({ image: img, logo: "" });
+    expect(resolveLinkVisual({ style: "nope", siteStyle: "nope" }).style).toBe("logo_image");
+  });
+  test("the platform name stands in for a missing logo; otherwise an icon", () => {
+    expect(resolveLinkVisual({ style: "logo", name: "Filmin" })).toMatchObject({ name: "Filmin", hasMark: true, icon: false });
+    expect(resolveLinkVisual({ style: "logo_only" })).toMatchObject({ hideLabel: false, icon: true });
+    expect(resolveLinkVisual({ style: "logo_only", logo })).toMatchObject({ hideLabel: true });
+  });
+  test("label names the platform only when the mark does not", () => {
+    const link = { role: "watch", platform: { name: "Filmin" } };
+    expect(watchLinkLabel(link, true)).toBe("Ver proyecto");
+    expect(watchLinkLabel(link, false)).toBe("Ver en Filmin");
+  });
+  test("automatic images differ per link and own image wins", () => {
+    const p = { stills: [img, logo], watch_link: "https://vimeo.com/1", external_link: "https://imdb.com/title/tt1", link_display: { external: { image: "https://x.com/own.jpg", style: "image" } } };
+    expect(getAutoLinkImages(p)).toEqual({ watch: img, external: logo });
+    expect(getWatchLinks(p).map((l) => l.image)).toEqual([img, "https://x.com/own.jpg"]);
   });
 });

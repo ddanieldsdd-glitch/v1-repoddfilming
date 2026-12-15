@@ -41,7 +41,7 @@ export const BrandLogosField = ({ items = [], projects = [], onChange }) => {
     <div className="md:col-span-2 space-y-3" data-testid="admin-brand-logos">
       <p className="text-[11px] text-neutral-500">
         Sube el logo oficial de cada marca (de su web o kit de prensa, mejor PNG transparente o SVG). En cada proyecto, si la cámara o las ópticas
-        nombran la marca («ARRI Alexa Mini», «Cooke S4/i»…), el logo sale en blanco delante. Igual con las plataformas (IMDb, Filmin, Vimeo…) en «Dónde verla». Sin logo, se ve solo el nombre.
+        nombran la marca («ARRI Alexa Mini», «Cooke S4/i»…), el logo sale en blanco delante. Igual con las plataformas (IMDb, Filmin, Vimeo…) en los enlaces del proyecto. Sin logo, se ve solo el nombre.
       </p>
       {shown.length === 0 && (
         <p className="text-[11px] text-neutral-500">Aún no hay marcas reconocidas en los proyectos.</p>
