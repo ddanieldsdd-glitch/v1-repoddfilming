@@ -32,6 +32,7 @@ const emptyProject = () => ({
   credits: withEssentialCredits([]),
   technical: {},
   external_link: "",
+  watch_link: "",
   published: true,
   preview_crop: { x: 0, y: 0, w: 1, h: 1 },
 });

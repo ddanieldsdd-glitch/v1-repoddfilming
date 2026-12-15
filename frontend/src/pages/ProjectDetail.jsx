@@ -1,10 +1,9 @@
 import { useRef, useMemo, useEffect, useCallback, useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowUpRight, Award, Link2, Newspaper } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Award, Globe, Link2, Newspaper } from "lucide-react";
 import { useContent, useLang } from "../lib/useContent";
 import { T, tr } from "../lib/i18n";
 import { VideoPlayer } from "../components/VideoPlayer";
-import { safeHref } from "../lib/safeUrl";
 import { getActiveCategories } from "../lib/contentStore";
 import { ProjectCard } from "../components/ProjectCard";
 import { CategoryExploreLinks } from "../components/CategoryExploreLinks";
@@ -16,18 +15,21 @@ import { getDetailRecognitions } from "../lib/recognitions";
 import { getProjectLinks, linkHost, linkTypeLabel } from "../lib/projectLinks";
 import { getProjectCredits, getTechnicalNotes, getBrandLogos, sheetLabel } from "../lib/projectSheet";
 import { CodedLines } from "../components/CodedLines";
+import { LinkPill } from "../components/LinkPill";
+import { getLinkStyle, resolveLinkVisual, watchLinkLabel } from "../lib/linkStyles";
+import { getWatchLinks } from "../lib/watchLinks";
 
 const LINK_ICONS = { press: Newspaper, festival: Award, other: Link2 };
 
 /** Filas «etiqueta → valor» de créditos y notas técnicas. */
 const SheetList = ({ rows }) => (
-  <dl className="grid grid-cols-[7.5rem_1fr] sm:grid-cols-[minmax(6.5rem,auto)_1fr] gap-x-4 sm:gap-x-5 border-t border-white/[0.06]">
+  <dl className="grid grid-cols-1 sm:grid-cols-[minmax(6.5rem,auto)_1fr] sm:gap-x-5 border-t border-white/[0.06]">
     {rows.map((r) => (
       <div key={r.label} className="contents">
-        <dt className="py-2 border-b border-white/[0.06] text-[10px] tracking-[0.2em] uppercase text-neutral-500 leading-[1.9]">
+        <dt className="pt-3 sm:py-2 sm:border-b border-white/[0.06] text-[10px] tracking-[0.2em] uppercase text-neutral-500 leading-[1.9]">
           {r.label}
         </dt>
-        <dd className="py-2 border-b border-white/[0.06] text-[13px] leading-snug text-neutral-200 min-w-0">{r.value}</dd>
+        <dd className="pt-0.5 pb-3 sm:py-2 border-b border-white/[0.06] text-[14px] sm:text-[13px] leading-snug text-neutral-200 min-w-0">{r.value}</dd>
       </div>
     ))}
   </dl>
@@ -305,7 +307,6 @@ export default function ProjectDetail() {
   }
 
   const catLabel = getActiveCategories(projects).find((c) => c.id === project.category)?.[lang] || "";
-  const externalLink = safeHref(project.external_link);
   const hasStills = project.stills && project.stills.length > 0;
   const hasBts = project.bts && project.bts.length > 0;
   const detailRecognitions = getDetailRecognitions(project);
@@ -324,6 +325,7 @@ export default function ProjectDetail() {
   const technical = getTechnicalNotes(project, lang);
   const hasSheet = credits.length > 0 || technical.rows.length > 0;
   const brandLogos = getBrandLogos(content.site);
+  const watchLinks = getWatchLinks(project);
 
   return (
     // key por slug: al saltar entre proyectos se monta todo de nuevo y el
@@ -398,12 +400,12 @@ export default function ProjectDetail() {
       <section
         ref={metaRef}
         data-testid="project-sheet"
-        className={`reveal px-4 sm:px-6 md:px-10 lg:px-14 pt-7 pb-12 md:pt-10 md:pb-16 grid gap-x-10 lg:gap-x-16 gap-y-7 md:items-start ${
-          project.poster ? "grid-cols-1 md:grid-cols-[minmax(0,280px)_1fr] lg:grid-cols-[minmax(0,340px)_1fr]" : "grid-cols-1"
+        className={`reveal px-4 sm:px-6 md:px-10 lg:px-14 pt-7 pb-12 md:pt-10 md:pb-16 grid gap-x-5 md:gap-x-10 lg:gap-x-16 gap-y-7 md:items-start ${
+          project.poster ? "grid-cols-[92px_minmax(0,1fr)] md:grid-cols-[minmax(0,280px)_1fr] lg:grid-cols-[minmax(0,340px)_1fr]" : "grid-cols-1"
         }`}
       >
         {/* Título */}
-        <div className={project.poster ? "md:col-start-2 md:row-start-1" : ""}>
+        <div className={project.poster ? "col-start-2 row-start-1 min-w-0 self-end md:self-start" : ""}>
           <p className="text-[11px] tracking-[0.22em] uppercase text-neutral-500 mb-2.5">
             {catLabel && `${catLabel} · `}{tr(project.type, lang)}{project.year && ` — ${project.year}`}
           </p>
@@ -415,9 +417,9 @@ export default function ProjectDetail() {
           </h1>
         </div>
 
-        {/* Cartel grande, fijo mientras se lee la ficha */}
+        {/* Cartel: pequeño junto al título en móvil; grande y fijo en escritorio */}
         {project.poster && (
-          <div className="w-[62%] max-w-[260px] md:w-full md:max-w-none md:col-start-1 md:row-start-1 md:row-span-2 md:sticky md:top-24">
+          <div className="col-start-1 row-start-1 md:row-span-2 md:sticky md:top-24">
               <button
                 type="button"
                 onClick={() => openLightbox([project.poster], 0, "poster")}
@@ -448,7 +450,7 @@ export default function ProjectDetail() {
         )}
 
         {/* Sinopsis, enlaces, créditos y notas técnicas */}
-        <div className={`min-w-0 ${project.poster ? "md:col-start-2 md:row-start-2" : ""}`}>
+        <div className={`min-w-0 ${project.poster ? "col-span-2 row-start-2 md:col-span-1 md:col-start-2" : ""}`}>
           <p className="max-w-3xl text-[15px] md:text-base leading-relaxed text-neutral-400 whitespace-pre-line">
             {tr(project.synopsis, lang)}
           </p>
@@ -491,84 +493,57 @@ export default function ProjectDetail() {
                 {tr(T.project.links, lang)}
               </p>
               <div className="flex flex-wrap gap-2.5">
-                {projectLinks.map((link, i) => {
-                  const TypeIcon = LINK_ICONS[link.type] || Link2;
-                  return (
-                    <a
-                      key={`${link.href}-${i}`}
-                      href={link.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      title={`${linkTypeLabel(link.type, lang)} · ${link.label} — ${linkHost(link.href)}`}
-                      className="group inline-flex max-w-full items-center overflow-hidden rounded-full border border-white/15 hover:border-white/40 transition-all duration-300 outline-none focus-visible:ring-1 focus-visible:ring-white/50"
-                      style={{ WebkitTapHighlightColor: "transparent" }}
-                    >
-                      <span className="relative h-7 w-11 shrink-0 overflow-hidden bg-white/[0.06]">
-                        {link.image ? (
-                          <img
-                            src={oimg(link.image, IMG.stillThumb)}
-                            alt=""
-                            loading="lazy"
-                            decoding="async"
-                            className="h-full w-full object-cover grayscale group-hover:grayscale-0 group-hover:scale-105 transition-all duration-500"
-                          />
-                        ) : (
-                          <TypeIcon className="absolute inset-0 m-auto h-3.5 w-3.5 text-white/45 group-hover:text-white transition-colors" strokeWidth={1.5} />
-                        )}
-                      </span>
-                      <span className="pl-3 pr-1.5 text-[10px] tracking-[0.22em] uppercase text-white/35 whitespace-nowrap">
-                        {linkTypeLabel(link.type, lang)}
-                      </span>
-                      <span className="min-w-0 truncate text-[11px] tracking-[0.2em] uppercase text-white/75 group-hover:text-white transition-colors duration-200">
-                        {link.label}
-                      </span>
-                      <ArrowUpRight
-                        className="mx-3 h-3 w-3 shrink-0 text-white/45 group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition duration-300"
-                        strokeWidth={1.5}
-                      />
-                    </a>
-                  );
-                })}
+                {projectLinks.map((link, i) => (
+                  <LinkPill
+                    key={`${link.href}-${i}`}
+                    href={link.href}
+                    visual={resolveLinkVisual({ ...link, siteStyle: content.site.link_style })}
+                    prefix={linkTypeLabel(link.type, lang)}
+                    label={link.label}
+                    ariaLabel={`${linkTypeLabel(link.type, lang)} · ${link.label} — ${linkHost(link.href)}`}
+                    Icon={LINK_ICONS[link.type] || Link2}
+                  />
+                ))}
               </div>
             </div>
           )}
 
-          {(externalLink || hasBts) && (
-          <div className="mt-6 flex flex-wrap gap-2.5 items-center">
-            {externalLink && (
-              <a
-                href={externalLink}
-                target="_blank"
-                rel="noreferrer"
-                data-testid="project-external-link"
-                className="rounded-full border border-white/15 px-4 py-1.5 text-[11px] tracking-[0.24em] uppercase text-white/70 hover:text-white hover:border-white/40 transition inline-flex items-center gap-1.5"
-              >
-                {tr(T.project.external, lang)}
-                <ArrowUpRight className="w-3 h-3" strokeWidth={1.5} />
-              </a>
-            )}
-            {hasBts && (
-              <button
-                type="button"
-                onClick={() => openLightbox(project.bts, 0, "bts")}
-                className="group inline-flex items-center overflow-hidden rounded-full border border-white/15 hover:border-white/35 transition-all duration-300 outline-none focus:outline-none focus:ring-0"
-                style={{ WebkitTapHighlightColor: "transparent" }}
-                aria-label={`Ver BTS (${project.bts.length})`}
-              >
-                <div className="h-7 w-11 overflow-hidden flex-shrink-0">
-                  <img
-                    src={oimg(project.bts[0], IMG.stillThumb)}
-                    alt=""
-                    loading="lazy"
-                    className="h-full w-full object-cover grayscale group-hover:grayscale-0 transition-all duration-500"
+          {(watchLinks.length > 0 || hasBts) && (
+            <div className="mt-7 flex flex-wrap gap-2.5" data-testid="project-watch">
+              {watchLinks.map((link) => {
+                const visual = resolveLinkVisual({
+                  style: link.style,
+                  siteStyle: content.site.link_style,
+                  image: link.image,
+                  logo: link.logo || (link.platform && brandLogos[link.platform.id]) || "",
+                  name: link.platform?.name,
+                });
+                return (
+                  <LinkPill
+                    key={link.href}
+                    href={link.href}
+                    visual={visual}
+                    label={watchLinkLabel(link, visual.hasMark, lang)}
+                    ariaLabel={`${watchLinkLabel(link, false, lang)} — ${link.host}`}
+                    Icon={Globe}
+                    testId={`project-link-${link.role}`}
                   />
-                </div>
-                <span className="px-3 text-[11px] tracking-[0.24em] uppercase text-white/65 group-hover:text-white transition-colors duration-200 whitespace-nowrap">
-                  BTS · {project.bts.length}
-                </span>
-              </button>
-            )}
-          </div>
+                );
+              })}
+              {hasBts && (
+                <LinkPill
+                  onClick={() => openLightbox(project.bts, 0, "bts")}
+                  visual={resolveLinkVisual({
+                    style: getLinkStyle("", content.site.link_style).id === "text" ? "text" : "image",
+                    image: project.bts[0],
+                  })}
+                  label={`BTS · ${project.bts.length}`}
+                  ariaLabel={lang === "es" ? `Ver detrás de cámara (${project.bts.length})` : `View behind the scenes (${project.bts.length})`}
+                  arrow={false}
+                  testId="project-bts"
+                />
+              )}
+            </div>
           )}
 
           {hasSheet && (

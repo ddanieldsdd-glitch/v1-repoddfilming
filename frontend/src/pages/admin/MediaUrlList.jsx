@@ -35,7 +35,7 @@ export const MediaUrlList = ({
   const [input, setInput] = useState("");
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef(null);
-  const canUpload = !!projectSlug && !!assetType;
+  const canUpload = !!assetType && (assetType === "site" || !!projectSlug);
   const list = items || [];
 
   const commit = (urls) => {
@@ -60,7 +60,7 @@ export const MediaUrlList = ({
   const handleUpload = async (files) => {
     const fileArray = Array.isArray(files) ? files : Array.from(files || []);
     if (!canUpload || !fileArray.length) {
-      if (!projectSlug) toast.error("Define el slug del proyecto antes de subir imágenes");
+      if (!projectSlug && assetType !== "site") toast.error("Define el slug del proyecto antes de subir imágenes");
       return;
     }
     onUploadStart?.();

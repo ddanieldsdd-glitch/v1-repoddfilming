@@ -22,6 +22,8 @@ export function getProjectLinks(project) {
       label: String(link?.label || "").trim(),
       href: safeHref(link?.url),
       image: safeHref(link?.image) || "",
+      logo: safeHref(link?.logo) || "",
+      style: link?.style || "",
     }))
     .filter((link) => link.label && link.href);
 }

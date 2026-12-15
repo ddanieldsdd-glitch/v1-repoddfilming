@@ -5,6 +5,8 @@ import { I18nField, ValidatedField, inputCls, textareaCls } from "./ValidatedFie
 import { AdminSection } from "./AdminSection";
 import { AboutGalleryField } from "./fields/AboutGalleryField";
 import { CollaboratorsField } from "./fields/CollaboratorsField";
+import { SiteLinkStyleField } from "./fields/SiteLinkStyleField";
+import { UrlListField } from "./fields/UrlListField";
 import { BrandLogosField } from "./fields/BrandLogosField";
 import { getAboutGalleryItems } from "../../lib/aboutGallery";
 import { SaveStatus } from "./SaveStatus";
@@ -61,18 +63,25 @@ export const SiteSection = () => {
 
       <h3 className="text-[11px] tracking-[0.24em] uppercase text-neutral-500 mb-4">Contacto</h3>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-10">
-        <div>
-          <ImageUrlField
-            label="Imagen vertical de Contacto"
-            value={draft.site.contact_image || ""}
-            onChange={(url) => updSite({ contact_image: url })}
+        <div className="md:col-span-2">
+          <UrlListField
+            label="Fotos de Contacto"
+            urls={draft.site.contact_images?.length ? draft.site.contact_images : draft.site.contact_image ? [draft.site.contact_image] : []}
+            onChange={(next) => updSite({ contact_images: next, contact_image: next[0] || "" })}
             assetType="site"
           />
-          <p className="mt-2 text-[11px] text-neutral-500">Mejor vertical (retrato o still). Si la dejas vacía se usa la primera foto de About.</p>
+          <p className="mt-2 text-[11px] text-neutral-500">
+            Independientes de las de About. Mejor verticales (retrato o still). Con varias, van pasando con un fundido lento. Vacío: se usa un still de un proyecto.
+          </p>
         </div>
       </div>
 
-      <h3 className="text-[11px] tracking-[0.24em] uppercase text-neutral-500 mb-4">Logos de cámaras y ópticas</h3>
+      <h3 className="text-[11px] tracking-[0.24em] uppercase text-neutral-500 mb-4">Aspecto de los enlaces externos</h3>
+      <div className="mb-10">
+        <SiteLinkStyleField site={draft.site} projects={content.projects || []} onChange={(link_style) => updSite({ link_style })} />
+      </div>
+
+      <h3 className="text-[11px] tracking-[0.24em] uppercase text-neutral-500 mb-4">Logos de cámaras, ópticas y plataformas</h3>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-10">
         <BrandLogosField
           items={draft.site.brand_logos || []}

@@ -8,6 +8,7 @@ import { UrlListField } from "./fields/UrlListField";
 import { RecognitionsField } from "./fields/RecognitionsField";
 import { ProjectLinksField } from "./fields/ProjectLinksField";
 import { CreditsField, TechnicalNotesField } from "./fields/ProjectSheetFields";
+import { WatchLinksField } from "./fields/WatchLinksField";
 import { I18nField, ValidatedField, inputCls } from "./ValidatedField";
 import { projectVimeoPreview, previewCropGuideUrl } from "./lib/previewHelpers";
 
@@ -124,9 +125,12 @@ export const ProjectForm = ({ value, onChange, errors = {} }) => {
           </div>
         )}
         <ImageUrlField label="Póster" testId="form-poster" value={value.poster || ""} onChange={(url) => update({ poster: url })} projectSlug={projectSlug} assetType="poster" onUploadStart={ensureSlug} />
-        <ValidatedField label="Enlace externo" error={errors.external_link}>
-          <input className={inputCls} value={value.external_link || ""} onChange={(e) => update({ external_link: e.target.value })} />
-        </ValidatedField>
+      </Block>
+
+      <Block title="Enlaces: ver el proyecto y ficha">
+        <div className="md:col-span-2">
+          <WatchLinksField value={value} onChange={update} errors={errors} projectSlug={projectSlug} onUploadStart={ensureSlug} />
+        </div>
       </Block>
 
       <Block title="Textos">
