@@ -1,6 +1,6 @@
 const ROOT = 'ddp-portfolio';
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const PROJECT_ASSETS = new Set(['cover', 'poster', 'stills', 'bts', 'recognitions']);
+const PROJECT_ASSETS = new Set(['cover', 'poster', 'stills', 'bts', 'recognitions', 'links']);
 
 /**
  * Resuelve la carpeta de Cloudinary para una subida.

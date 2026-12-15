@@ -20,6 +20,13 @@ export function validateProject(project, allProjects = []) {
   if (project.external_link && !URL_RE.test(project.external_link)) {
     errors.external_link = "Introduce una URL válida";
   }
+  (Array.isArray(project.links) ? project.links : []).forEach((link, i) => {
+    const label = String(link?.label || "").trim();
+    const url = String(link?.url || "").trim();
+    if (!label && !url) return; // fila vacía: se descarta al mostrarla
+    if (!label) errors[`links.${i}.label`] = "Pon un nombre (revista, festival…)";
+    if (!URL_RE.test(url)) errors[`links.${i}.url`] = "Introduce una URL que empiece por https://";
+  });
   return errors;
 }
 
@@ -29,6 +36,14 @@ export function validateSite(site = {}) {
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = "Email no válido";
   const phone = site.social?.phone;
   if (phone && !/^\+?[0-9\s-]{6,}$/.test(phone)) errors.phone = "Teléfono no válido";
+  (Array.isArray(site.brand_logos) ? site.brand_logos : []).forEach((b, i) => {
+    const url = String(b?.logo || "").trim();
+    if (url && !/^https?:\/\//i.test(url)) errors[`brand_logos.${i}.logo`] = "El logo debe ser un enlace https://";
+  });
+  (Array.isArray(site.collaborators) ? site.collaborators : []).forEach((c, i) => {
+    const url = String(c?.url || "").trim();
+    if (url && !/^https?:\/\//i.test(url)) errors[`collaborators.${i}.url`] = "La web debe empezar por https://";
+  });
   return errors;
 }
 

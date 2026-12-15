@@ -6,6 +6,8 @@ import { Field } from "./fields/Field";
 import { ImageUrlField } from "./fields/ImageUrlField";
 import { UrlListField } from "./fields/UrlListField";
 import { RecognitionsField } from "./fields/RecognitionsField";
+import { ProjectLinksField } from "./fields/ProjectLinksField";
+import { CreditsField, TechnicalNotesField } from "./fields/ProjectSheetFields";
 import { I18nField, ValidatedField, inputCls } from "./ValidatedField";
 import { projectVimeoPreview, previewCropGuideUrl } from "./lib/previewHelpers";
 
@@ -86,7 +88,7 @@ export const ProjectForm = ({ value, onChange, errors = {} }) => {
         </ValidatedField>
         <Field label="Dirección"><input className={inputCls} value={value.director || ""} onChange={(e) => update({ director: e.target.value })} /></Field>
         <Field label="Productora"><input className={inputCls} value={value.production_company || ""} onChange={(e) => update({ production_company: e.target.value })} /></Field>
-        <Field label="Formato"><input className={inputCls} value={value.format || ""} onChange={(e) => update({ format: e.target.value })} /></Field>
+        
         <I18nField label="Tipo" es={value.type?.es} en={value.type?.en} onChangeEs={(v) => updateI18n("type", "es", v)} onChangeEn={(v) => updateI18n("type", "en", v)} />
       </Block>
 
@@ -139,6 +141,26 @@ export const ProjectForm = ({ value, onChange, errors = {} }) => {
       <Block title="Reconocimientos">
         <div className="md:col-span-2">
           <RecognitionsField items={value.recognitions || []} onChange={(next) => update({ recognitions: next })} projectSlug={projectSlug} onUploadStart={ensureSlug} />
+        </div>
+      </Block>
+
+      <Block title="Créditos">
+        <CreditsField items={value.credits || []} onChange={(next) => update({ credits: next })} />
+      </Block>
+
+      <Block title="Notas técnicas">
+        <TechnicalNotesField value={value.technical || {}} onChange={(technical) => update({ technical })} />
+        {value.format && !value.technical?.camera && (
+          <Field label="Captura (campo antiguo)">
+            <input className={inputCls} value={value.format || ""} onChange={(e) => update({ format: e.target.value })} />
+            <span className="mt-1 block text-[11px] text-neutral-500">Se muestra mientras no rellenes Cámara/Ópticas. Puedes copiarlo a esos campos y vaciarlo.</span>
+          </Field>
+        )}
+      </Block>
+
+      <Block title="Prensa y festivales">
+        <div className="md:col-span-2">
+          <ProjectLinksField items={value.links || []} onChange={(next) => update({ links: next })} errors={errors} projectSlug={projectSlug} onUploadStart={ensureSlug} />
         </div>
       </Block>
 

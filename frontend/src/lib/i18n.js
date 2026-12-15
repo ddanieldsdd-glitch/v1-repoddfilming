@@ -27,6 +27,7 @@ export const T = {
     stills: { es: "Fotogramas", en: "Stills" },
     bts: { es: "Detrás de cámara", en: "Behind the scenes" },
     recognitions: { es: "Reconocimientos", en: "Recognition" },
+    links: { es: "Prensa y festivales", en: "Press & festivals" },
     showBts: { es: "Ver BTS", en: "Show BTS" },
     hideBts: { es: "Ocultar BTS", en: "Hide BTS" },
     external: { es: "Ver proyecto", en: "View project" },

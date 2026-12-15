@@ -204,7 +204,7 @@ export default function Showreel() {
 
   if (!url) {
     return (
-      <div className="min-h-screen bg-black text-white flex items-center justify-center px-6">
+      <div className="min-h-screen text-white flex items-center justify-center px-6">
         <Link
           to="/"
           className="text-sm text-white/50 hover:text-white border-b border-white/30 pb-1"
@@ -235,17 +235,30 @@ export default function Showreel() {
   return (
     <div
       data-testid="showreel-page"
-      className="fixed inset-0 z-40 flex flex-col bg-black pt-[calc(env(safe-area-inset-top,0px)+3.5rem)] md:pt-[calc(env(safe-area-inset-top,0px)+4.5rem)]"
+      className="fixed inset-0 z-40 flex flex-col pt-[calc(env(safe-area-inset-top,0px)+3.5rem)] md:pt-[calc(env(safe-area-inset-top,0px)+4.5rem)]"
     >
-      <h1 className="sr-only">{title}</h1>
+      {/* Título visible: deja claro que es el reel, alineado con el reproductor */}
+      {!expanded && (
+        <header className="mx-auto w-full max-w-5xl shrink-0 px-4 pt-4 pb-4 sm:px-6 sm:pt-6 sm:pb-2 md:pt-8 ">
+          <div className="min-w-0">
+            <p className="text-[10px] sm:text-[11px] font-medium tracking-[0.22em] uppercase text-white/45 mb-1.5 sm:mb-2">
+              {name} · {tr(content.site?.title, lang)}
+            </p>
+            <h1 className="font-display text-4xl sm:text-5xl md:text-6xl font-light tracking-[-0.035em] leading-[0.9] text-white">
+              Showreel
+            </h1>
+          </div>
+        </header>
+      )}
+      {expanded && <h1 className="sr-only">{title}</h1>}
 
-      <div className="flex flex-1 min-h-0 items-stretch justify-center sm:items-center sm:px-6 sm:pb-12 sm:pt-4">
+      <div className="flex flex-1 min-h-0 items-stretch justify-center sm:items-center sm:px-6 sm:pb-10 sm:pt-4">
         <div
           ref={playerWrapRef}
           className={`hero-player showreel-player relative flex min-h-0 w-full flex-col bg-black overflow-hidden ${
             expanded
               ? "fixed inset-0 z-[55] max-h-none rounded-none"
-              : "h-full max-h-none flex-1 sm:h-auto sm:max-h-[calc(100svh-10rem)] sm:flex-none sm:aspect-video sm:max-w-5xl sm:rounded-2xl sm:shadow-[0_32px_100px_-24px_rgba(0,0,0,0.95)] sm:ring-1 sm:ring-white/10"
+              : "h-full max-h-none flex-1 sm:h-auto sm:max-h-[calc(100svh-17rem)] md:max-h-[calc(100svh-19rem)] sm:flex-none sm:aspect-video sm:max-w-5xl sm:rounded-2xl sm:shadow-[0_32px_100px_-24px_rgba(0,0,0,0.95)] sm:ring-1 sm:ring-white/10"
           }`}
         >
           <div className="relative min-h-0 flex-1">

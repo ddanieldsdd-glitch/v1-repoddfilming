@@ -96,11 +96,32 @@ code {
   user-select: none !important;
 }
 
-/* Textura tipo grano / película sobre toda la interfaz. */
-.film-grain-overlay {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.78' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='0.55'/%3E%3C/svg%3E");
-  background-size: 180px 180px;
-  animation: film-grain-shift 0.7s steps(4) infinite;
+/*
+ * Grano de película en el fondo negro (no encima de fotos ni vídeos).
+ * Capa fija con z-index -1: queda detrás de todo el contenido y por encima
+ * del color de <html>. Por eso body, #root, .App y las páginas son transparentes.
+ */
+.film-grain-bg {
+  position: fixed;
+  inset: -12%;
+  z-index: -1;
+  pointer-events: none;
+  /* Grano con algo de cuerpo: motas grises de distinto tamaño e intensidad.
+     A baja opacidad el negro sigue siendo negro y la textura solo se intuye. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.72' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='1.7' intercept='-0.5'/%3E%3CfeFuncG type='linear' slope='1.7' intercept='-0.5'/%3E%3CfeFuncB type='linear' slope='1.7' intercept='-0.5'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  background-size: 240px 240px;
+  opacity: 0.075;
+  animation: film-grain-shift 0.8s steps(4) infinite;
+  will-change: transform;
+}
+
+@keyframes aboutFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes film-grain-shift {
@@ -122,7 +143,7 @@ code {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .film-grain-overlay {
+  .film-grain-bg {
     animation: none;
   }
 }

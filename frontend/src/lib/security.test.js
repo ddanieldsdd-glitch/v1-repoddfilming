@@ -78,14 +78,17 @@ describe('assertSafePayload', () => {
   it('accepts normal content', () => {
     expect(() => assertSafePayload({
       site: { showreel_url: 'https://vimeo.com/1', social: { email: 'a@b.c', phone: '+34 600', instagram: 'https://instagram.com/x' } },
-      projects: [{ id: 'a', cover: '', stills: ['https://res.cloudinary.com/x.jpg'], recognitions: [{ url: 'https://x.png' }] }],
+      projects: [{ id: 'a', cover: '', stills: ['https://res.cloudinary.com/x.jpg'], recognitions: [{ url: 'https://x.png' }], links: [{ type: 'festival', label: 'Málaga', url: 'https://festivaldemalaga.com/x' }] }],
     })).not.toThrow();
   });
 
   it.each([
     [{ projects: [{ external_link: 'javascript:alert(1)' }] }],
+    [{ projects: [{ links: [{ type: 'press', label: 'x', url: 'javascript:alert(1)' }] }] }],
     [{ projects: [{ stills: ['data:text/html,<script>'] }] }],
     [{ site: { social: { instagram: 'javascript:alert(1)' } } }],
+    [{ site: { collaborators: [{ name: 'x', logo: 'data:image/svg+xml,<svg onload=alert(1)>', url: '' }] } }],
+    [{ site: { collaborators: [{ name: 'x', logo: '', url: 'javascript:alert(1)' }] } }],
     [{ site: { $set: { x: 1 } } }],
     [{ 'site.name': 'x' }],
     [JSON.parse('{"__proto__": {"admin": true}}')],

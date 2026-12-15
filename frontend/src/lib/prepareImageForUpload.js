@@ -10,6 +10,7 @@ const PRESETS = {
   bts: { maxEdge: 3840, jpegQuality: 0.9 },
   recognitions: { maxEdge: 1600, jpegQuality: 0.95, forcePng: true },
   site: { maxEdge: 2800, jpegQuality: 0.9 },
+  links: { maxEdge: 1280, jpegQuality: 0.9 },
 };
 
 function loadImageFromFile(file) {

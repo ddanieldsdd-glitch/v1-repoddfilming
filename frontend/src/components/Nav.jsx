@@ -62,7 +62,7 @@ export const Nav = () => {
   const isHidden      = isFullscreen;
 
   const linkClass = ({ isActive }) =>
-    `relative text-[11px] tracking-[0.18em] uppercase transition-colors duration-300 px-3 py-2 after:absolute after:left-3 after:right-3 after:bottom-1 after:h-px after:bg-white after:origin-left after:transition-transform after:duration-300 ${
+    `relative text-[11px] font-medium tracking-[0.16em] uppercase transition-colors duration-300 px-3 py-2 after:absolute after:left-3 after:right-3 after:bottom-1 after:h-px after:bg-white after:origin-left after:transition-transform after:duration-300 ${
       isActive
         ? "text-white after:scale-x-100"
         : "text-white/55 hover:text-white after:scale-x-0"
@@ -85,10 +85,10 @@ export const Nav = () => {
         <Link to="/" data-testid="nav-logo" className="flex items-center gap-2 leading-none shrink-0">
           <LogoMark className="h-7 w-7 md:h-10 md:w-10 text-white" />
           <span className="flex flex-col">
-            <span className="font-medium text-[13px] md:text-sm tracking-[0.02em] text-white">
+            <span className="font-display font-medium text-[15px] md:text-[17px] tracking-[-0.01em] text-white">
               {content.site.name}
             </span>
-            <span className="text-[8px] md:text-[10px] tracking-[0.2em] uppercase mt-0.5 text-white/50">
+            <span className="text-[8px] md:text-[9px] font-medium tracking-[0.22em] uppercase mt-1 text-white/50">
               {tr(content.site.title, lang)}
             </span>
           </span>
@@ -112,7 +112,7 @@ export const Nav = () => {
           </NavLink>
 
           {/* Idioma — texto discreto */}
-          <div className="ml-3 flex items-center gap-1.5 text-[11px] tracking-[0.14em] uppercase">
+          <div className="ml-3 pl-4 border-l border-white/15 flex items-center gap-1.5 text-[11px] font-medium tracking-[0.16em] uppercase">
             <button
               data-testid="lang-es"
               onClick={() => setLang("es")}
@@ -158,7 +158,7 @@ export const Nav = () => {
             <NavLink
               to="/work"
               className={({ isActive }) =>
-                `px-4 py-2.5 rounded-xl text-[12px] tracking-[0.18em] uppercase transition-all ${
+                `px-4 py-2.5 rounded-xl text-[12px] font-medium tracking-[0.16em] uppercase transition-all ${
                   isActive ? "text-white bg-white/10" : "text-white/65 hover:text-white hover:bg-white/8"
                 }`
               }
@@ -169,7 +169,7 @@ export const Nav = () => {
               <NavLink
                 to="/showreel"
                 className={({ isActive }) =>
-                  `px-4 py-2.5 rounded-xl text-[12px] tracking-[0.18em] uppercase transition-all ${
+                  `px-4 py-2.5 rounded-xl text-[12px] font-medium tracking-[0.16em] uppercase transition-all ${
                     isActive ? "text-white bg-white/10" : "text-white/65 hover:text-white hover:bg-white/8"
                   }`
                 }
@@ -180,7 +180,7 @@ export const Nav = () => {
             <NavLink
               to="/about"
               className={({ isActive }) =>
-                `px-4 py-2.5 rounded-xl text-[12px] tracking-[0.18em] uppercase transition-all ${
+                `px-4 py-2.5 rounded-xl text-[12px] font-medium tracking-[0.16em] uppercase transition-all ${
                   isActive ? "text-white bg-white/10" : "text-white/65 hover:text-white hover:bg-white/8"
                 }`
               }
@@ -190,7 +190,7 @@ export const Nav = () => {
             <NavLink
               to="/contact"
               className={({ isActive }) =>
-                `px-4 py-2.5 rounded-xl text-[12px] tracking-[0.18em] uppercase transition-all ${
+                `px-4 py-2.5 rounded-xl text-[12px] font-medium tracking-[0.16em] uppercase transition-all ${
                   isActive ? "text-white bg-white/10" : "text-white/65 hover:text-white hover:bg-white/8"
                 }`
               }
@@ -201,7 +201,7 @@ export const Nav = () => {
             <div className="mt-3 pt-4 border-t border-white/8 flex items-center gap-2">
               <button
                 onClick={() => setLang("es")}
-                className={`flex-1 py-2 rounded-xl text-[11px] tracking-[0.2em] uppercase transition-all ${
+                className={`flex-1 py-2 rounded-xl text-[11px] font-medium tracking-[0.16em] uppercase transition-all ${
                   lang === "es" ? "bg-white/12 text-white" : "text-white/60 hover:bg-white/6 hover:text-white"
                 }`}
               >
@@ -209,7 +209,7 @@ export const Nav = () => {
               </button>
               <button
                 onClick={() => setLang("en")}
-                className={`flex-1 py-2 rounded-xl text-[11px] tracking-[0.2em] uppercase transition-all ${
+                className={`flex-1 py-2 rounded-xl text-[11px] font-medium tracking-[0.16em] uppercase transition-all ${
                   lang === "en" ? "bg-white/12 text-white" : "text-white/60 hover:bg-white/6 hover:text-white"
                 }`}
               >
