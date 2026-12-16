@@ -313,6 +313,36 @@ export default function ProjectDetail() {
   const brandLogos = getBrandLogos(content.site);
   const projectBrands = getProjectBrands(project).filter((b) => brandLogos[b.id]);
   const watchLinks = getWatchLinks(project);
+  const typeLabel = tr(project.type, lang);
+  const eyebrow = [catLabel, typeLabel !== catLabel && typeLabel].filter(Boolean).join(" · ");
+
+  // Más de cuatro premios se reparten en dos filas parejas, sin dejar uno suelto.
+  const awardCount = detailRecognitions.length;
+  const awardCols = awardCount > 4 ? Math.ceil(awardCount / 2) : awardCount;
+
+  /** Premios: junto al título en pantallas anchas, en una tira bajo él en el resto. */
+  const renderRecognitions = (className) =>
+    hasRecognitions && (
+      <ul aria-label={tr(T.project.recognitions, lang)} className={`items-center ${className}`} style={{ "--cols": awardCols }}>
+        {detailRecognitions.map((item, i) => (
+          <li key={`${item.url}-${i}`} className="flex">
+            <button
+              type="button"
+              onClick={() => openRecognitionsGallery(i)}
+              className="flex items-center rounded opacity-70 outline-none transition-opacity duration-300 hover:opacity-100 focus-visible:ring-1 focus-visible:ring-white/40"
+              style={{ WebkitTapHighlightColor: "transparent" }}
+              aria-label={
+                lang === "es"
+                  ? `Ampliar reconocimiento ${i + 1} de ${detailRecognitions.length}`
+                  : `Expand recognition ${i + 1} of ${detailRecognitions.length}`
+              }
+            >
+              <BrandLogo url={item.url} white="plate" className="grayscale" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    );
 
   return (
     // key por slug: al saltar entre proyectos se monta todo de nuevo y el
@@ -387,34 +417,37 @@ export default function ProjectDetail() {
       <section
         ref={metaRef}
         data-testid="project-sheet"
-        className={`reveal px-4 sm:px-6 md:px-10 lg:px-14 pt-7 pb-12 md:pt-10 md:pb-16 grid gap-x-5 md:gap-x-10 lg:gap-x-16 gap-y-7 md:items-start ${
+        className={`reveal px-4 sm:px-6 md:px-10 lg:px-14 pt-7 pb-12 md:pt-10 md:pb-16 grid gap-x-5 md:gap-x-10 lg:gap-x-16 gap-y-6 md:gap-y-7 md:grid-rows-[auto_1fr] md:items-start ${
           project.poster ? "grid-cols-[92px_minmax(0,1fr)] md:grid-cols-[minmax(0,280px)_1fr] lg:grid-cols-[minmax(0,340px)_1fr]" : "grid-cols-1"
         }`}
       >
         {/* Título */}
-        <div className={project.poster ? "col-start-2 row-start-1 min-w-0 self-end md:self-start" : ""}>
-          <p className="text-[11px] tracking-[0.22em] uppercase text-neutral-500 mb-2.5">
-            {catLabel && `${catLabel} · `}{tr(project.type, lang)}{project.year && ` — ${project.year}`}
-          </p>
-          <h1
-            data-testid="project-title"
-            className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-light tracking-tight leading-none text-white max-w-4xl"
-          >
-            {project.title}
-          </h1>
-          {projectBrands.length > 0 && (
-            <ul
-              data-testid="project-brands"
-              aria-label={lang === "es" ? "Rodado con" : "Shot with"}
-              className="mt-4 md:mt-7 flex min-h-[1.75rem] flex-wrap items-center gap-x-5 gap-y-3 md:gap-x-9 [--logo:34px] md:[--logo:52px]"
+        <div className={`lg:flex lg:items-end lg:justify-between lg:gap-12 ${project.poster ? "col-start-2 row-start-1 min-w-0 self-end md:self-start" : ""}`}>
+          <div className="min-w-0">
+            <p className="text-[11px] tracking-[0.22em] uppercase text-neutral-500 mb-2.5">
+              {eyebrow}{project.year && ` — ${project.year}`}
+            </p>
+            <h1
+              data-testid="project-title"
+              className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-light tracking-tight leading-none text-white max-w-4xl"
             >
-              {projectBrands.map((b) => (
-                <li key={b.id} className="flex items-center" title={b.name}>
-                  <BrandLogo url={brandLogos[b.id]} name={b.name} className="[&>img]:opacity-85" />
-                </li>
-              ))}
-            </ul>
-          )}
+              {project.title}
+            </h1>
+            {projectBrands.length > 0 && (
+              <ul
+                data-testid="project-brands"
+                aria-label={lang === "es" ? "Rodado con" : "Shot with"}
+                className="mt-3.5 md:mt-5 flex min-h-[1rem] flex-wrap items-center gap-x-4 gap-y-2.5 md:gap-x-6 [--logo:22px] md:[--logo:30px]"
+              >
+                {projectBrands.map((b) => (
+                  <li key={b.id} className="flex items-center" title={b.name}>
+                    <BrandLogo url={brandLogos[b.id]} name={b.name} className="[&>img]:opacity-70" />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          {renderRecognitions("hidden lg:grid shrink-0 grid-cols-[repeat(var(--cols),auto)] justify-items-center gap-x-4 gap-y-3 [--logo:38px]")}
         </div>
 
         {/* Cartel: pequeño junto al título en móvil; grande y fijo en escritorio */}
@@ -451,41 +484,10 @@ export default function ProjectDetail() {
 
         {/* Sinopsis, enlaces, créditos y notas técnicas */}
         <div className={`min-w-0 ${project.poster ? "col-span-2 row-start-2 md:col-span-1 md:col-start-2" : ""}`}>
+          {renderRecognitions("flex flex-wrap lg:hidden mb-6 gap-x-3.5 gap-y-3 [--logo:34px]")}
           <p className="max-w-3xl text-[15px] md:text-base leading-relaxed text-neutral-400 whitespace-pre-line">
             {tr(project.synopsis, lang)}
           </p>
-
-          {hasRecognitions && (
-            <div className="mt-6">
-              <p className="text-[11px] tracking-[0.22em] uppercase text-white/35 mb-4">
-                {tr(T.project.recognitions, lang)}
-              </p>
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-4 md:gap-x-6">
-                {detailRecognitions.map((item, i) => (
-                  <button
-                    key={`${item.url}-${i}`}
-                    type="button"
-                    onClick={() => openRecognitionsGallery(i)}
-                    className="group relative rounded-lg outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-white/40 transition-transform duration-300 hover:scale-105 active:scale-[0.98]"
-                    style={{ WebkitTapHighlightColor: "transparent" }}
-                    aria-label={
-                      lang === "es"
-                        ? `Ampliar reconocimiento ${i + 1} de ${detailRecognitions.length}`
-                        : `Expand recognition ${i + 1} of ${detailRecognitions.length}`
-                    }
-                  >
-                    <img
-                      src={oimg(item.url, 280, "best")}
-                      alt=""
-                      loading="lazy"
-                      decoding="async"
-                      className="h-11 md:h-12 w-auto max-w-[96px] md:max-w-[110px] object-contain grayscale opacity-75 group-hover:grayscale-0 group-hover:opacity-100 transition duration-300"
-                    />
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
 
           {projectLinks.length > 0 && (
             <div className="mt-7" data-testid="project-links">
