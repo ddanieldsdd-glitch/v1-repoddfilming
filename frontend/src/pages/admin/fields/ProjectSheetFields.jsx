@@ -23,7 +23,7 @@ export const CreditsField = ({ items = [], onChange }) => {
     <div className="md:col-span-2 space-y-3" data-testid="admin-credits">
       <p className="text-[11px] text-neutral-500">
         Una fila por persona. Si varias comparten función (p. ej. dos en Producción) se agrupan solas en la web. Dirección y Productora ya salen de «Básico»; añádelas aquí solo si quieres más de una.
-        En el móvil se ven los marcados «A la vista» y el resto se abre con «Ver más»; en ordenador salen todos.
+        Los marcados «A la vista» salen siempre y el resto se abre con «Ver más»: en el móvil, en todos los proyectos; en ordenador, solo si hay más de seis créditos.
       </p>
       {list.map((item, i) => (
         <div key={i} className="grid grid-cols-1 md:grid-cols-[200px_1fr_auto] gap-3 items-start">
@@ -47,7 +47,7 @@ export const CreditsField = ({ items = [], onChange }) => {
               className={`${smallBtn} w-[92px] ${isCreditFolded(item) ? "" : "!text-white !border-white/40"}`}
               onClick={() => set(i, { more: !isCreditFolded(item) })}
               aria-pressed={!isCreditFolded(item)}
-              title="En el móvil: a la vista o dentro de «Ver más»"
+              title="A la vista o dentro de «Ver más»"
               data-testid={`admin-credit-visible-${i}`}
             >
               {isCreditFolded(item) ? "En ver más" : "A la vista"}

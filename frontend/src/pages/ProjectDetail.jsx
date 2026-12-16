@@ -26,7 +26,7 @@ const LINK_ICONS = { press: Newspaper, festival: Award, other: Link2 };
 const SheetList = ({ rows, id }) => (
   <dl id={id} className="grid grid-cols-[8.75rem_1fr] sm:grid-cols-[minmax(6.5rem,auto)_1fr] gap-x-4 sm:gap-x-5 border-t border-white/[0.06]">
     {rows.map((r) => (
-      <div key={r.label} className={r.folded ? "hidden md:contents" : "contents"}>
+      <div key={r.label} className={r.folded ? r.foldedAlways ? "hidden" : "hidden md:contents" : "contents"}>
         <dt className="py-2.5 sm:py-2 border-b border-white/[0.06] text-[10px] tracking-[0.14em] sm:tracking-[0.2em] uppercase text-neutral-500 leading-[1.9]">
           {r.label}
         </dt>
@@ -36,12 +36,17 @@ const SheetList = ({ rows, id }) => (
   </dl>
 );
 
-/** Créditos: en el móvil, los principales y un «Ver más»; desde tablet, todos. */
+/** A partir de este número de créditos, «Ver más» sale también en ordenador. */
+const DESKTOP_CREDITS = 6;
+
+/** Créditos: los principales y un «Ver más». En pantallas grandes solo se pliegan si hay muchos. */
 const CreditsList = ({ main, more, lang }) => {
   const [open, setOpen] = useState(false);
+  const many = main.length + more.length > DESKTOP_CREDITS;
   const row = (c, folded) => ({
     label: c.label,
     folded,
+    foldedAlways: many,
     value: c.names.map((n, i) => <span key={`${n}-${i}`} className="block">{n}</span>),
   });
   return (
@@ -54,7 +59,7 @@ const CreditsList = ({ main, more, lang }) => {
           aria-expanded={open}
           aria-controls="project-credits"
           onClick={() => setOpen((v) => !v)}
-          className="md:hidden flex w-full min-h-[44px] items-center justify-between text-[10px] tracking-[0.2em] uppercase text-neutral-300 outline-none focus-visible:ring-1 focus-visible:ring-white/40"
+          className={`${many ? "" : "md:hidden"} flex w-full min-h-[44px] items-center justify-between text-[10px] tracking-[0.2em] uppercase text-neutral-400 outline-none transition-colors hover:text-white focus-visible:ring-1 focus-visible:ring-white/40`}
           style={{ WebkitTapHighlightColor: "transparent" }}
         >
           {open ? (lang === "es" ? "Ver menos" : "Show less") : `${lang === "es" ? "Ver más" : "Show more"} (${more.length})`}
@@ -352,14 +357,10 @@ export default function ProjectDetail() {
   const repeatsCategory = (typeLabel || "").toLowerCase().includes((catLabel || "").toLowerCase());
   const eyebrow = [!(typeLabel && repeatsCategory) && catLabel, typeLabel].filter(Boolean).join(" · ");
 
-  // Más de cuatro premios se reparten en dos filas parejas, sin dejar uno suelto.
-  const awardCount = detailRecognitions.length;
-  const awardCols = awardCount > 4 ? Math.ceil(awardCount / 2) : awardCount;
-
-  /** Premios: junto al título en pantallas anchas, en una tira bajo él en el resto. */
+  /** Premios: en fila bajo el título; en el móvil, bajo el cartel y el título, a todo el ancho. */
   const renderRecognitions = (className) =>
     hasRecognitions && (
-      <ul aria-label={tr(T.project.recognitions, lang)} className={`items-center ${className}`} style={{ "--cols": awardCols }}>
+      <ul aria-label={tr(T.project.recognitions, lang)} className={`flex-wrap items-center ${className}`}>
         {detailRecognitions.map((item, i) => (
           <li key={`${item.url}-${i}`} className="flex">
             <button
@@ -458,32 +459,17 @@ export default function ProjectDetail() {
         }`}
       >
         {/* Título */}
-        <div className={`lg:flex lg:items-end lg:justify-between lg:gap-12 ${project.poster ? "col-start-2 row-start-1 min-w-0 self-end md:self-start" : ""}`}>
-          <div className="min-w-0">
-            <p className="text-[10px] md:text-[11px] tracking-[0.14em] md:tracking-[0.22em] uppercase text-neutral-500 mb-2.5">
-              {eyebrow}{project.year && ` — ${project.year}`}
-            </p>
-            <h1
-              data-testid="project-title"
-              className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-light tracking-tight leading-none text-white max-w-4xl"
-            >
-              {project.title}
-            </h1>
-            {projectBrands.length > 0 && (
-              <ul
-                data-testid="project-brands"
-                aria-label={lang === "es" ? "Rodado con" : "Shot with"}
-                className="mt-3.5 md:mt-5 flex min-h-[1rem] flex-wrap items-center gap-x-4 gap-y-2.5 md:gap-x-6 [--logo:22px] md:[--logo:30px]"
-              >
-                {projectBrands.map((b) => (
-                  <li key={b.id} className="flex items-center" title={b.name}>
-                    <BrandLogo url={brandLogos[b.id]} name={b.name} className="[&>img]:opacity-70" />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-          {renderRecognitions("hidden lg:grid shrink-0 grid-cols-[repeat(var(--cols),auto)] justify-items-center gap-x-4 gap-y-3 [--logo:38px]")}
+        <div className={`min-w-0 ${project.poster ? "col-start-2 row-start-1 self-end md:self-start" : ""}`}>
+          <p className="text-[10px] md:text-[11px] tracking-[0.14em] md:tracking-[0.22em] uppercase text-neutral-500 mb-2.5">
+            {eyebrow}{project.year && ` — ${project.year}`}
+          </p>
+          <h1
+            data-testid="project-title"
+            className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-light tracking-tight leading-none text-white max-w-4xl"
+          >
+            {project.title}
+          </h1>
+          {renderRecognitions("hidden md:flex mt-6 gap-x-5 gap-y-3 [--logo:42px]")}
         </div>
 
         {/* Cartel: pequeño junto al título en móvil; grande y fijo en escritorio */}
@@ -520,7 +506,7 @@ export default function ProjectDetail() {
 
         {/* Sinopsis, enlaces, créditos y notas técnicas */}
         <div className={`min-w-0 ${project.poster ? "col-span-2 row-start-2 md:col-span-1 md:col-start-2" : ""}`}>
-          {renderRecognitions("flex flex-wrap lg:hidden mb-6 gap-x-3.5 gap-y-3 [--logo:34px]")}
+          {renderRecognitions("flex md:hidden mb-6 gap-x-3.5 gap-y-3 [--logo:34px]")}
           <div
             data-testid="project-synopsis"
             className="max-w-5xl text-[15px] md:text-base leading-relaxed text-neutral-400"
@@ -532,31 +518,24 @@ export default function ProjectDetail() {
             ))}
           </div>
 
-          {/* Prensa y enlaces comparten fila cuando caben */}
-          <div className="flex flex-wrap items-end gap-x-2">
-            {projectLinks.length > 0 && (
-              <div className="mt-7" data-testid="project-links">
-                <p className="text-[11px] tracking-[0.22em] uppercase text-white/35 mb-3">
-                  {tr(T.project.links, lang)}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {projectLinks.map((link, i) => (
-                    <LinkPill
-                      key={`${link.href}-${i}`}
-                      href={link.href}
-                      visual={resolveLinkVisual({ ...link, siteStyle: content.site.link_style })}
-                      prefix={repeatsType(link, lang) ? "" : linkTypeLabel(link.type, lang)}
-                      label={link.label}
-                      ariaLabel={`${linkTypeLabel(link.type, lang)} · ${link.label} — ${linkHost(link.href)}`}
-                      Icon={LINK_ICONS[link.type] || Link2}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {(watchLinks.length > 0 || hasBts) && (
-              <div className={`${projectLinks.length > 0 ? "mt-2" : "mt-7"} flex flex-wrap gap-2`} data-testid="project-watch">
+          {/* Prensa, festivales, plataformas y BTS, en una sola tira */}
+          {(projectLinks.length > 0 || watchLinks.length > 0 || hasBts) && (
+            <div className="mt-7" data-testid="project-links">
+              <h2 className="mb-3 text-[11px] font-medium tracking-[0.22em] uppercase text-neutral-500">
+                {tr(T.project.links, lang)}
+              </h2>
+              <div className="flex flex-wrap gap-2">
+                {projectLinks.map((link, i) => (
+                  <LinkPill
+                    key={`${link.href}-${i}`}
+                    href={link.href}
+                    visual={resolveLinkVisual({ ...link, siteStyle: content.site.link_style })}
+                    prefix={repeatsType(link, lang) ? "" : linkTypeLabel(link.type, lang)}
+                    label={link.label}
+                    ariaLabel={`${linkTypeLabel(link.type, lang)} · ${link.label} — ${linkHost(link.href)}`}
+                    Icon={LINK_ICONS[link.type] || Link2}
+                  />
+                ))}
                 {watchLinks.map((link) => {
                   const visual = resolveLinkVisual({
                     style: link.style,
@@ -591,8 +570,8 @@ export default function ProjectDetail() {
                   />
                 )}
               </div>
-            )}
-          </div>
+            </div>
+          )}
 
           {hasSheet && (
             <div className="mt-9 md:mt-10 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-12">
@@ -619,6 +598,19 @@ export default function ProjectDetail() {
                       ),
                     }))}
                   />
+                  {projectBrands.length > 0 && (
+                    <ul
+                      data-testid="project-brands"
+                      aria-label={lang === "es" ? "Rodado con" : "Shot with"}
+                      className="mt-5 flex min-h-[1rem] flex-wrap items-center gap-x-6 gap-y-3 [--logo:24px] md:[--logo:26px]"
+                    >
+                      {projectBrands.map((b) => (
+                        <li key={b.id} className="flex items-center" title={b.name}>
+                          <BrandLogo url={brandLogos[b.id]} name={b.name} className="[&>img]:opacity-60" />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               )}
             </div>
