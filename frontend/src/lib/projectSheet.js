@@ -99,7 +99,7 @@ export function emulsionsForGauge(gauge) {
  */
 export const BRANDS = [
   { id: "arri", name: "ARRI", kind: "camera", match: /\b(arri|arriflex|alexa|amira)\b/i },
-  { id: "sony", name: "Sony", kind: "camera", match: /\b(sony|venice|burano|fx[369]|fx30|a7s)\b/i },
+  { id: "sony", name: "Sony", kind: "camera", match: /\b(sony|venice|burano|fx[369]|fx30|a7[a-z0-9]*)\b/i },
   { id: "red", name: "RED", kind: "camera", match: /\b(red|komodo|raptor|monstro|helium|dragon)\b/ },
   { id: "blackmagic", name: "Blackmagic", kind: "camera", match: /\b(blackmagic|bmpcc|ursa|pocket cinema)\b/i },
   { id: "panavision", name: "Panavision", kind: "both", match: /\b(panavision|panaflex|primo)\b/i },
@@ -117,7 +117,28 @@ export const BRANDS = [
   { id: "laowa", name: "Laowa", kind: "lens", match: /\blaowa\b/i },
   { id: "kowa", name: "Kowa", kind: "lens", match: /\bkowa\b/i },
   { id: "lomo", name: "LOMO", kind: "lens", match: /\blomo\b/i },
+  { id: "blazar", name: "Blazar", kind: "lens", match: /\bblazar\b/i },
+  { id: "schneider", name: "Schneider-Kreuznach", kind: "lens", match: /\b(schneider|xenon|cine-xenar)\b/i },
+  { id: "kodak", name: "Kodak", kind: "film", match: /\b(kodak|vision3|ektachrome|tri-x|double-x)\b/i },
+  { id: "fuji", name: "Fujifilm", kind: "film", match: /\b(fuji|fujifilm|eterna)\b/i },
+  { id: "orwo", name: "ORWO", kind: "film", match: /\borwo\b/i },
+  { id: "ilford", name: "Ilford", kind: "film", match: /\bilford\b/i },
 ];
+
+/**
+ * Todas las marcas de un proyecto, sin repetir y en orden: cámara, ópticas y emulsión.
+ * Los proyectos antiguos solo tienen el texto libre de `format`.
+ */
+export function getProjectBrands(project = {}) {
+  const t = project.technical || {};
+  const gear = [clean(t.camera), clean(t.lenses)].filter(Boolean).join(" · ") || clean(project.format);
+  const film = t.medium === "digital" ? "" : (Array.isArray(t.emulsions) ? t.emulsions : []).map(clean).join(" · ");
+  const order = { camera: 0, both: 0, lens: 1 };
+  return [
+    ...BRANDS.filter((b) => b.kind !== "film" && b.match.test(gear)).sort((a, b) => order[a.kind] - order[b.kind]),
+    ...BRANDS.filter((b) => b.kind === "film" && b.match.test(film)),
+  ];
+}
 
 /** Marca reconocida en un texto de cámara u ópticas, o null. */
 export function detectBrand(text, kind) {

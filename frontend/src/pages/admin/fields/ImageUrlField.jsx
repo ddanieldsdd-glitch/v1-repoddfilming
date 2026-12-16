@@ -17,6 +17,9 @@ export const ImageUrlField = ({
   onUploadStart,
 }) => {
   const fileRef = useRef(null);
+  // La subida tarda: al acabar se aplica sobre el formulario de ese momento.
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
   const [uploading, setUploading] = useState(false);
   const canUpload = assetType === "site" || !!projectSlug;
 
@@ -31,7 +34,7 @@ export const ImageUrlField = ({
     setUploading(true);
     try {
       const url = await uploadImageFile(file, { projectSlug, assetType });
-      onChange(url);
+      onChangeRef.current(url);
       toast.success("Imagen subida a Cloudinary");
     } catch (err) {
       toast.error(err.message || "Error al subir");

@@ -4,6 +4,10 @@ export const SaveStatus = ({ saveState, lastSavedAt, onReload }) => {
   const label =
     saveState === "saving"
       ? "Guardando…"
+      : saveState === "dirty"
+        ? "Cambios pendientes…"
+      : saveState === "invalid"
+        ? "Sin guardar: revisa los campos marcados"
       : saveState === "saved" && lastSavedAt
         ? `Guardado ${formatRelative(lastSavedAt)}`
         : saveState === "error"
@@ -17,7 +21,7 @@ export const SaveStatus = ({ saveState, lastSavedAt, onReload }) => {
   return (
     <div
       className={`text-[10px] tracking-[0.18em] uppercase ${
-        saveState === "error" || saveState === "conflict"
+        ["error", "conflict", "invalid"].includes(saveState)
           ? "text-amber-400"
           : "text-neutral-500"
       }`}

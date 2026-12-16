@@ -38,7 +38,8 @@ export const MediaUrlList = ({
   const canUpload = !!assetType && (assetType === "site" || !!projectSlug);
   const list = items || [];
 
-  const commit = (urls) => {
+  const commitRef = useRef(null);
+  commitRef.current = (urls) => {
     let next = [...list];
     urls.forEach((url) => {
       if (!url) return;
@@ -70,7 +71,7 @@ export const MediaUrlList = ({
       for (const file of fileArray) {
         urls.push(await uploadImageFile(file, { projectSlug, assetType }));
       }
-      commit(urls);
+      commitRef.current(urls); // sobre la lista actual, no la de antes de subir
       toast.success(urls.length === 1 ? "Imagen subida" : `${urls.length} imágenes subidas`);
     } catch (err) {
       toast.error(err.message || "Error al subir");

@@ -21,21 +21,22 @@ export const SiteSection = () => {
     initial,
     debounceMs: 1800,
     onSave: (next) => saveSite({ site: next.site, about: next.about }),
+    isValid: (next) => Object.keys(validateSite(next.site)).length === 0,
   });
   const errors = validateSite(draft.site);
-  const updSite = (patch) => setDraft({ ...draft, site: { ...draft.site, ...patch } });
+  const updSite = (patch) => setDraft((d) => ({ ...d, site: { ...d.site, ...patch } }));
   const updI18n = (path, lang, v) => {
-    if (path === "about") setDraft({ ...draft, about: { ...draft.about, [lang]: v } });
-    else setDraft({ ...draft, site: { ...draft.site, [path]: { ...(draft.site[path] || {}), [lang]: v } } });
+    if (path === "about") setDraft((d) => ({ ...d, about: { ...d.about, [lang]: v } }));
+    else setDraft((d) => ({ ...d, site: { ...d.site, [path]: { ...(d.site[path] || {}), [lang]: v } } }));
   };
   const updSocial = (k, v) =>
-    setDraft({ ...draft, site: { ...draft.site, social: { ...draft.site.social, [k]: v } } });
+    setDraft((d) => ({ ...d, site: { ...d.site, social: { ...d.site.social, [k]: v } } }));
 
   return (
     <AdminSection
       title="Información del sitio"
       description="Identidad, about, SEO y contacto. El showreel se edita en Pantalla principal."
-      actions={<SaveStatus saveState={status === "dirty" ? "idle" : status === "saving" ? "saving" : saveStates.site} onReload={reload} lastSavedAt={status === "saved" ? new Date() : null} />}
+      actions={<SaveStatus saveState={status === "idle" || status === "saved" ? saveStates.site : status} onReload={reload} lastSavedAt={status === "saved" ? new Date() : null} />}
     >
       <h3 className="text-[11px] tracking-[0.24em] uppercase text-neutral-500 mb-4">Identidad</h3>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-10">
@@ -81,7 +82,7 @@ export const SiteSection = () => {
         <SiteLinkStyleField site={draft.site} projects={content.projects || []} onChange={(link_style) => updSite({ link_style })} />
       </div>
 
-      <h3 className="text-[11px] tracking-[0.24em] uppercase text-neutral-500 mb-4">Logos de cámaras, ópticas y plataformas</h3>
+      <h3 className="text-[11px] tracking-[0.24em] uppercase text-neutral-500 mb-4">Logos de cámaras, ópticas, película y plataformas</h3>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-10">
         <BrandLogosField
           items={draft.site.brand_logos || []}

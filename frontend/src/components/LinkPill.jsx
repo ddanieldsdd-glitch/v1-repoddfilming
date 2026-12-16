@@ -1,7 +1,6 @@
 import { ArrowUpRight, Link2 } from "lucide-react";
 import { optimizeCloudinaryUrl } from "../lib/cloudinary";
-
-const WHITE = "[filter:grayscale(1)_brightness(0)_invert(1)]";
+import { BrandLogo } from "./BrandLogo";
 
 /**
  * Píldora de enlace externo. `visual` viene de resolveLinkVisual (lib/linkStyles).
@@ -34,17 +33,11 @@ export const LinkPill = ({ href, onClick, visual, label, prefix, ariaLabel, Icon
               alt=""
               loading="lazy"
               decoding="async"
-              className={`absolute inset-0 h-full w-full object-cover grayscale transition duration-500 group-hover:grayscale-0 group-hover:scale-105 ${hasMark ? "brightness-[0.6]" : ""}`}
+              className={`absolute inset-0 h-full w-full object-cover grayscale transition duration-500 group-hover:grayscale-0 group-hover:scale-105 ${hasMark ? "brightness-[0.45]" : ""}`}
             />
           )}
           {logo && (
-            <img
-              src={optimizeCloudinaryUrl(logo, { width: 200 })}
-              alt=""
-              loading="lazy"
-              decoding="async"
-              className={`relative h-4 w-auto max-w-[3.75rem] object-contain ${WHITE}`}
-            />
+            <BrandLogo url={logo} className="relative [--logo:27px]" fallback={<Icon className="relative h-3.5 w-3.5 text-white/45" strokeWidth={1.5} />} />
           )}
           {name && (
             <span className={`relative max-w-full truncate ${hideLabel ? "" : "px-2.5"} text-[11px] font-medium leading-none text-white`}>{name}</span>

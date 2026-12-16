@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   fetchContent,
@@ -16,7 +16,15 @@ import {
 const AdminContentContext = createContext(null);
 
 export const AdminContentProvider = ({ initialContent, children }) => {
-  const [content, setContent] = useState(initialContent);
+  const [content, setContentState] = useState(initialContent);
+  // Última versión conocida y cola: cada guardado sale cuando ha acabado el anterior,
+  // así ninguno se apoya en datos viejos ni pisa al otro.
+  const contentRef = useRef(initialContent);
+  const queue = useRef(Promise.resolve());
+  const setContent = useCallback((next) => {
+    contentRef.current = next;
+    setContentState(next);
+  }, []);
   const [saveStates, setSaveStates] = useState({
     site: "idle",
     home: "idle",
@@ -29,28 +37,33 @@ export const AdminContentProvider = ({ initialContent, children }) => {
     setContent(next);
     setSaveStates({ site: "idle", home: "idle", projects: "idle" });
     return next;
-  }, []);
+  }, [setContent]);
 
-  const run = useCallback(async (scope, action, successMessage) => {
-    setSaveStates((prev) => ({ ...prev, [scope]: "saving" }));
-    try {
-      const next = await action();
-      setContent(next);
-      setSaveStates((prev) => ({ ...prev, [scope]: "saved" }));
-      setLastSavedAt(new Date());
-      if (successMessage) toast.success(successMessage);
-      return next;
-    } catch (err) {
-      if (err instanceof ContentConflictError) {
-        setSaveStates((prev) => ({ ...prev, [scope]: "conflict" }));
-        toast.error("Este contenido se modificó en otra sesión. Recarga antes de guardar.");
-      } else {
-        setSaveStates((prev) => ({ ...prev, [scope]: "error" }));
-        toast.error(err.message || "Error al guardar");
+  const run = useCallback((scope, action, successMessage) => {
+    const task = async () => {
+      setSaveStates((prev) => ({ ...prev, [scope]: "saving" }));
+      try {
+        const next = await action(contentRef.current);
+        setContent(next);
+        setSaveStates((prev) => ({ ...prev, [scope]: "saved" }));
+        setLastSavedAt(new Date());
+        if (successMessage) toast.success(successMessage);
+        return next;
+      } catch (err) {
+        if (err instanceof ContentConflictError) {
+          setSaveStates((prev) => ({ ...prev, [scope]: "conflict" }));
+          toast.error("Este contenido se modificó en otra sesión. Recarga antes de guardar.");
+        } else {
+          setSaveStates((prev) => ({ ...prev, [scope]: "error" }));
+          toast.error(err.message || "Error al guardar");
+        }
+        throw err;
       }
-      throw err;
-    }
-  }, []);
+    };
+    const result = queue.current.then(task);
+    queue.current = result.catch(() => {});
+    return result;
+  }, [setContent]);
 
   const value = useMemo(
     () => ({
@@ -59,22 +72,22 @@ export const AdminContentProvider = ({ initialContent, children }) => {
       lastSavedAt,
       reload,
       saving: Object.values(saveStates).includes("saving"),
-      saveSite: (payload) => run("site", () => updateSite(content, payload)),
-      saveHome: (payload) => run("home", () => updateHomeLayout(content, payload)),
+      saveSite: (payload) => run("site", (current) => updateSite(current, payload)),
+      saveHome: (payload) => run("home", (current) => updateHomeLayout(current, payload)),
       saveNewProject: (project) =>
-        run("projects", () => createProject(content, project, { position: "start" }), "Proyecto creado"),
+        run("projects", (current) => createProject(current, project, { position: "start" }), "Proyecto creado"),
       saveProject: (project) =>
-        run("projects", () => updateProject(content, project), "Proyecto guardado"),
+        run("projects", (current) => updateProject(current, project), "Proyecto guardado"),
       removeProject: (project) =>
-        run("projects", () => deleteProject(content, project), "Proyecto eliminado"),
+        run("projects", (current) => deleteProject(current, project), "Proyecto eliminado"),
       moveProjects: (order) =>
-        run("projects", () => reorderProjects(content, order)),
+        run("projects", (current) => reorderProjects(current, order)),
       importContent: (json) =>
-        run("projects", () => pushContent({ ...json, updated_at: content.updated_at }), "Importado"),
+        run("projects", (current) => pushContent({ ...json, updated_at: current.updated_at }), "Importado"),
       resetAll: () =>
         run(
           "projects",
-          () => pushContent({ ...getDefaultContent(), updated_at: content.updated_at }),
+          (current) => pushContent({ ...getDefaultContent(), updated_at: current.updated_at }),
           "Contenido restablecido",
         ),
     }),

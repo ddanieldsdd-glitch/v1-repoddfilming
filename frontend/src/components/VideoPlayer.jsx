@@ -56,6 +56,11 @@ export const VideoPlayer = ({
   const paintedRef = useRef(false);
   const onFirstFrameRef = useRef(onFirstFrame);
   onFirstFrameRef.current = onFirstFrame;
+  // Siempre el callback del último render: los eventos del SDK se registran una sola vez.
+  const onPlayRef = useRef(onPlay);
+  const onPauseRef = useRef(onPause);
+  onPlayRef.current = onPlay;
+  onPauseRef.current = onPause;
 
   const vimeoId = extractVimeoId(url);
   const ytId = !vimeoId ? extractYoutubeId(url) : null;
@@ -153,10 +158,10 @@ export const VideoPlayer = ({
         player.pause().catch(() => {});
         return;
       }
-      onPlay?.();
+      onPlayRef.current?.();
     };
     const onPauseEvent = () => {
-      onPause?.();
+      onPauseRef.current?.();
     };
     const onErrorEvent = (err) => {
       console.warn("[VideoPlayer] error:", err?.message || err);
@@ -254,14 +259,14 @@ export const VideoPlayer = ({
             },
             onStateChange: (event) => {
               if (event.data === YT.PlayerState.PLAYING) {
-                onPlay?.();
+                onPlayRef.current?.();
                 if (!paintedRef.current) {
                   paintedRef.current = true;
                   setPainted(true);
                   onFirstFrameRef.current?.();
                 }
               }
-              if (event.data === YT.PlayerState.PAUSED) onPause?.();
+              if (event.data === YT.PlayerState.PAUSED) onPauseRef.current?.();
             },
             onError: () => {
               onError?.();
@@ -297,26 +302,42 @@ export const VideoPlayer = ({
     if (!player || !ready || playing === undefined) return undefined;
 
     let cancelled = false;
+    let busy = false;
+    let timer = null;
+
     if (playing) {
-      Promise.resolve(resumePlayer(playerKey))
-        .then(() => {
-          if (!cancelled) onPlay?.();
-        })
-        .catch(() => {});
+      // Solo se avisa cuando de verdad está en marcha; si el navegador o una pausa
+      // cruzada lo frenan, se vuelve a intentar mientras siga pedido.
+      const ensure = async () => {
+        if (cancelled || busy || document.hidden) return;
+        busy = true;
+        try {
+          await resumePlayer(playerKey, timer ? Infinity : 0);
+          const paused = player.getPaused ? await player.getPaused() : false;
+          if (!cancelled && !paused) onPlayRef.current?.();
+        } catch {
+          /* siguiente intento */
+        } finally {
+          busy = false;
+        }
+      };
+      ensure();
+      if (background) timer = window.setInterval(ensure, 1200);
     } else {
       pausePlayer(playerKey);
       player
         .pause()
         .then(() => {
-          if (!cancelled) onPause?.();
+          if (!cancelled) onPauseRef.current?.();
         })
         .catch(() => {});
     }
 
     return () => {
       cancelled = true;
+      if (timer) window.clearInterval(timer);
     };
-  }, [playing, ready, onPlay, onPause]);
+  }, [playing, ready, playerKey, background]);
 
   const vimeoSrc = useMemo(() => {
     if (!vimeoId) return null;

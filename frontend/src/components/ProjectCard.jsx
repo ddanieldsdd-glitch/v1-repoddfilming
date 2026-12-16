@@ -47,10 +47,12 @@ export const ProjectCard = ({
   const [inView, setInView]           = useState(false);
   const [playInView, setPlayInView]   = useState(false);
   const [hovered, setHovered]         = useState(false);
-  const [previewVisible, setPreviewVisible] = useState(false);
+  const [running, setRunning]         = useState(false);
+  const [framed, setFramed]           = useState(false);
   const cardRef      = useRef(null);
   const touchActive  = useRef(false);
   const scrollingRef = useRef(false);
+  const hoveredRef   = useRef(false);
 
   const previewKey = `card-preview-${project.slug}`;
 
@@ -118,14 +120,30 @@ export const ProjectCard = ({
     return () => obs.disconnect();
   }, [alwaysPlay, previewUrl]);
 
+  const applyHover = (next) => {
+    if (hoveredRef.current === next) return;
+    hoveredRef.current = next;
+    setHovered(next);
+    if (!previewUrl || alwaysPlay) return;
+    if (next) pauseAllExcept(previewKey);
+    else resumePlayer(HOME_SHOWREEL_KEY);
+  };
+  const applyHoverRef = useRef(applyHover);
+  applyHoverRef.current = applyHover;
+
+  // Con la página en movimiento no se arrancan previews; al parar se mira dónde
+  // ha quedado el cursor, porque las entradas y salidas de ese rato se han ignorado.
   useEffect(() => {
     let timer = 0;
+    const settle = () => {
+      scrollingRef.current = false;
+      if (touchActive.current || !window.matchMedia("(hover: hover)").matches) return;
+      applyHoverRef.current(Boolean(cardRef.current?.matches(":hover")));
+    };
     const markScrolling = () => {
       scrollingRef.current = true;
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        scrollingRef.current = false;
-      }, 180);
+      timer = window.setTimeout(settle, 180);
     };
     window.addEventListener("wheel", markScrolling, { passive: true });
     window.addEventListener("scroll", markScrolling, { passive: true });
@@ -150,37 +168,33 @@ export const ProjectCard = ({
   );
   const shouldPlay    = Boolean(previewUrl && (hovered || (alwaysPlay && playInView)));
 
+  // El vídeo se enseña solo si toca, está en marcha y ya ha pintado un fotograma.
+  const previewVisible = shouldPlay && running && framed;
+
+  // Sin iframe montado no hay nada en marcha que enseñar.
+  useEffect(() => {
+    if (shouldPreload) return;
+    setRunning(false);
+    setFramed(false);
+  }, [shouldPreload]);
+
   const onMouseEnter = () => {
-    if (scrollingRef.current) return;
-    setHovered(true);
-    if (previewUrl && !alwaysPlay) pauseAllExcept(previewKey);
+    if (!scrollingRef.current) applyHover(true);
   };
 
   const onMouseLeave = () => {
-    if (touchActive.current || scrollingRef.current) return;
-    setHovered(false);
-    if (!alwaysPlay) {
-      setPreviewVisible(false);
-      if (previewUrl) resumePlayer(HOME_SHOWREEL_KEY);
-    }
+    if (!touchActive.current && !scrollingRef.current) applyHover(false);
   };
 
   const onTouchStart = () => {
     touchActive.current = true;
-    setHovered(true);
-    if (previewUrl && !alwaysPlay) pauseAllExcept(previewKey);
+    applyHover(true);
   };
 
   const onTouchEnd = () => {
     touchActive.current = false;
     window.setTimeout(() => {
-      if (!touchActive.current) {
-        setHovered(false);
-        if (!alwaysPlay) {
-          setPreviewVisible(false);
-          if (previewUrl) resumePlayer(HOME_SHOWREEL_KEY);
-        }
-      }
+      if (!touchActive.current) applyHoverRef.current(false);
     }, 120);
   };
 
@@ -250,12 +264,9 @@ export const ProjectCard = ({
             }`}
             testId={`card-preview-${project.slug}`}
             interactive={false}
-            onPlay={() => {
-              if (shouldPlay) setPreviewVisible(true);
-            }}
-            onPause={() => {
-              if (!shouldPlay) setPreviewVisible(false);
-            }}
+            onPlay={() => setRunning(true)}
+            onPause={() => setRunning(false)}
+            onFirstFrame={() => setFramed(true)}
           />
         )}
 

@@ -27,6 +27,8 @@ const Block = ({ title, children }) => {
 
 export const ProjectForm = ({ value, onChange, errors = {} }) => {
   const update = (patch) => onChange({ ...value, ...patch });
+  const updateRef = useRef(update);
+  updateRef.current = update;
   const updateI18n = (key, lang, v) =>
     onChange({ ...value, [key]: { ...(value[key] || {}), [lang]: v } });
   const projectSlug = value.slug || slugify(value.title || "");
@@ -40,7 +42,7 @@ export const ProjectForm = ({ value, onChange, errors = {} }) => {
     const trimmed = String(url || "").trim();
     if (!trimmed || !isVimeoPreviewUrl(trimmed)) {
       setRatioStatus("idle");
-      update({ preview_url: trimmed, preview_video_ratio: undefined });
+      updateRef.current({ preview_url: trimmed, preview_video_ratio: undefined });
       return;
     }
     const requestId = ++ratioRequestRef.current;
@@ -48,11 +50,11 @@ export const ProjectForm = ({ value, onChange, errors = {} }) => {
     try {
       const meta = await fetchVimeoMeta(trimmed);
       if (requestId !== ratioRequestRef.current) return;
-      update({ preview_url: trimmed, preview_video_ratio: meta?.aspect_ratio ?? undefined });
+      updateRef.current({ preview_url: trimmed, preview_video_ratio: meta?.aspect_ratio ?? undefined });
       setRatioStatus(meta?.aspect_ratio ? "ok" : "error");
     } catch {
       if (requestId !== ratioRequestRef.current) return;
-      update({ preview_url: trimmed });
+      updateRef.current({ preview_url: trimmed });
       setRatioStatus("error");
     }
   };
