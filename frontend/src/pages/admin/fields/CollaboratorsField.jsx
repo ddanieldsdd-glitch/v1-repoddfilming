@@ -21,7 +21,7 @@ export const CollaboratorsField = ({ items = [], onChange, errors = {} }) => {
   return (
     <div className="md:col-span-2 space-y-3" data-testid="admin-collaborators">
       <p className="text-[11px] text-neutral-500">
-        Salen al final de cada página, en el footer, como una fila de logos que llevan a la web de cada productora. Mejor logos en PNG con fondo transparente. «Logo en blanco» lo pinta blanco para que se vea sobre el negro; desmárcalo si el logo ya es claro o tiene colores que quieras conservar.
+        Salen al final de cada página, en el footer, entre tu nombre y los enlaces, y cada logo lleva a la web de la productora. Valen logos con o sin fondo. «Logo en blanco» lo pinta blanco para que se vea sobre el negro; desmárcalo si el logo ya es claro o tiene colores que quieras conservar.
       </p>
 
       {list.map((item, i) => (

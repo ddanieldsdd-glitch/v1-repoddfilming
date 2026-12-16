@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { newProjectId } from "../../lib/contentStore";
@@ -9,6 +9,7 @@ import { AdminSection } from "./AdminSection";
 import { AdminDialog } from "./AdminDialog";
 import { validateProject } from "./lib/projectValidation";
 import { clearProjectDraft, loadProjectDraft, saveProjectDraft } from "./lib/projectDraft";
+import { rebaseDraft, sameValue } from "./lib/rebaseDraft";
 import { withEssentialCredits } from "../../lib/projectSheet";
 
 const emptyProject = () => ({
@@ -52,17 +53,31 @@ export const ProjectEditor = () => {
   const [draft, setDraft] = useState(initial);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const errors = validateProject(draft, content.projects);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
+  const dirty = !sameValue(draft, initial);
+
+  const loadedKey = useRef(null);
+  const baseRef = useRef(initial);
+  const savedRef = useRef(false);
 
   useEffect(() => {
-    const stored = loadProjectDraft(draftKey);
-    if (stored?.project) setDraft(stored.project);
-    else setDraft(initial);
+    if (loadedKey.current !== draftKey) {
+      // Al abrir: recupera lo que quedó sin guardar, encima de la versión actual.
+      loadedKey.current = draftKey;
+      const stored = loadProjectDraft(draftKey);
+      const usable = stored?.project && (stored.base || stored.project.updated_at === initial.updated_at);
+      setDraft(usable ? rebaseDraft(stored.base || initial, stored.project, initial) : initial);
+    } else {
+      const base = baseRef.current;
+      setDraft((current) => rebaseDraft(base, current, initial));
+    }
+    baseRef.current = initial;
   }, [draftKey, initial]);
 
   useEffect(() => {
-    if (dirty) saveProjectDraft(draftKey, { project: draft });
-  }, [dirty, draft, draftKey]);
+    if (savedRef.current) return;
+    if (dirty) saveProjectDraft(draftKey, { project: draft, base: initial });
+    else clearProjectDraft(draftKey);
+  }, [dirty, draft, draftKey, initial]);
 
   useEffect(() => {
     const onKey = (event) => {
@@ -90,8 +105,14 @@ export const ProjectEditor = () => {
       toast.error(Object.values(errors)[0]);
       return;
     }
-    if (isNew) await saveNewProject(draft);
-    else await saveProject(draft);
+    savedRef.current = true; // ya no hay que conservar copia de este borrador
+    try {
+      if (isNew) await saveNewProject(draft);
+      else await saveProject(draft);
+    } catch {
+      savedRef.current = false; // el aviso ya lo muestra useAdminContent
+      return;
+    }
     clearProjectDraft(draftKey);
     navigate("/admin/projects");
   };

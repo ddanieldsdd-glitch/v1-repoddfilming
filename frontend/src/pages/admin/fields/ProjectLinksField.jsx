@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { LINK_TYPES, emptyProjectLink, linkTypeLabel } from "../../../lib/projectLinks";
 import { LinkStyleField } from "./LinkStyleField";
@@ -24,6 +24,8 @@ export const ProjectLinksField = ({ items = [], onChange, errors = {}, projectSl
   const list = Array.isArray(items) ? items : [];
   const [loadingIndex, setLoadingIndex] = useState(null);
   const set = (i, patch) => onChange(list.map((item, idx) => (idx === i ? { ...item, ...patch } : item)));
+  const setRef = useRef(set);
+  setRef.current = set;
   const move = (i, dir) => {
     const j = i + dir;
     if (j < 0 || j >= list.length) return;
@@ -46,7 +48,7 @@ export const ProjectLinksField = ({ items = [], onChange, errors = {}, projectSl
     setLoadingIndex(i);
     try {
       const image = await fetchLinkPreview(url, projectSlug);
-      set(i, { image });
+      setRef.current(i, { image });
       toast.success("Miniatura guardada");
     } catch (err) {
       toast.error(err.message || "No se pudo obtener la imagen");

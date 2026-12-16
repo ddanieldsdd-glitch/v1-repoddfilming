@@ -1,4 +1,4 @@
-import { getProjectCredits, getTechnicalNotes, parseEmulsion, emulsionsForGauge, detectBrand, withEssentialCredits, getBrandLogos } from "./projectSheet";
+import { getProjectCredits, getTechnicalNotes, parseEmulsion, emulsionsForGauge, detectBrand, withEssentialCredits, getBrandLogos, getProjectBrands } from "./projectSheet";
 
 describe("getProjectCredits", () => {
   it("starts with director and company from the basic fields and groups shared roles", () => {
@@ -103,5 +103,17 @@ describe("emulsion catalogue, brands and default roles", () => {
   it("adds the essential roles that are missing", () => {
     const list = withEssentialCredits([{ role: "editor", name: "Laia" }]);
     expect(list.map((c) => c.role)).toEqual(["editor", "producer", "first_ac", "colorist", "location"]);
+  });
+});
+
+describe("getProjectBrands", () => {
+  const ids = (p) => getProjectBrands(p).map((b) => b.id);
+  it("lists camera, lenses and film stock in order", () => {
+    expect(ids({ technical: { camera: "ARRIFLEX 435", lenses: "Cooke Mini S4", medium: "film", emulsions: ["Kodak Vision3 500T 5219"] } })).toEqual(["arri", "cooke", "kodak"]);
+  });
+  it("finds several brands and reads the old free text", () => {
+    expect(ids({ technical: { camera: "Blackmagic Pyxis 6K", lenses: "DZOFilm Vespid Prime II - Blazar Remus" } })).toEqual(["blackmagic", "dzofilm", "blazar"]);
+    expect(ids({ format: "A7IV & Sigma Art" })).toEqual(["sony", "sigma"]);
+    expect(ids({})).toEqual([]);
   });
 });

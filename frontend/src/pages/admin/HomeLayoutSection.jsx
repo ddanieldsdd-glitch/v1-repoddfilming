@@ -118,7 +118,7 @@ export const HomeLayoutSection = () => {
     <AdminSection
       title="Pantalla principal"
       description="Still, orden y showreel de la portada. El vídeo de cada pieza se desvela al pasar el cursor; el reencuadre se edita en el proyecto. El orden de Obra está en Proyectos."
-      actions={<SaveStatus saveState={status === "dirty" ? "idle" : status === "saving" ? "saving" : saveStates.home} onReload={reload} lastSavedAt={status === "saved" ? new Date() : null} />}
+      actions={<SaveStatus saveState={status === "idle" || status === "saved" ? saveStates.home : status} onReload={reload} lastSavedAt={status === "saved" ? new Date() : null} />}
       testId="admin-home-layout"
     >
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-8">

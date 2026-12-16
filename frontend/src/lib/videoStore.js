@@ -121,6 +121,8 @@ const restorePosition = async (key, player) => {
   const saved = POSITIONS.get(key);
   if (!saved || saved <= 0.2 || !player.setCurrentTime) return;
   try {
+    // Ya está ahí: saltar otra vez solo provoca un tirón.
+    if (player.getCurrentTime && Math.abs((await player.getCurrentTime()) - saved) < 1) return;
     await player.setCurrentTime(saved);
   } catch {}
 };

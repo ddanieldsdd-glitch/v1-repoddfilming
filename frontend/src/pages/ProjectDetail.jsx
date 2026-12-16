@@ -13,8 +13,9 @@ import { optimizeCloudinaryUrl, cloudinaryResponsive, IMG, STILL_PRESETS, COVER_
 import { getProjectVideoUrl, buildProjectVideoGraph } from "../lib/videoSeo";
 import { getDetailRecognitions } from "../lib/recognitions";
 import { getProjectLinks, linkHost, linkTypeLabel } from "../lib/projectLinks";
-import { getProjectCredits, getTechnicalNotes, getBrandLogos, sheetLabel } from "../lib/projectSheet";
+import { getProjectCredits, getTechnicalNotes, getBrandLogos, getProjectBrands, sheetLabel } from "../lib/projectSheet";
 import { CodedLines } from "../components/CodedLines";
+import { BrandLogo } from "../components/BrandLogo";
 import { LinkPill } from "../components/LinkPill";
 import { getLinkStyle, resolveLinkVisual, watchLinkLabel } from "../lib/linkStyles";
 import { getWatchLinks } from "../lib/watchLinks";
@@ -35,21 +36,6 @@ const SheetList = ({ rows }) => (
   </dl>
 );
 
-/** Cámara u ópticas con el logo de la marca (si está subido en el admin) delante. */
-const BrandValue = ({ text, logo, brandName }) => (
-  <span className="inline-flex items-center gap-2.5">
-    {logo && (
-      <img
-        src={optimizeCloudinaryUrl(logo, { width: 160 })}
-        alt={brandName || ""}
-        loading="lazy"
-        decoding="async"
-        className="h-3.5 w-auto max-w-[4.5rem] object-contain opacity-80 [filter:grayscale(1)_brightness(0)_invert(1)]"
-      />
-    )}
-    <span>{text}</span>
-  </span>
-);
 import { getVimeoPosterUrl } from "../lib/vimeo";
 
 const oimg = (url, width = IMG.still, quality = "good") =>
@@ -325,6 +311,7 @@ export default function ProjectDetail() {
   const technical = getTechnicalNotes(project, lang);
   const hasSheet = credits.length > 0 || technical.rows.length > 0;
   const brandLogos = getBrandLogos(content.site);
+  const projectBrands = getProjectBrands(project).filter((b) => brandLogos[b.id]);
   const watchLinks = getWatchLinks(project);
 
   return (
@@ -415,6 +402,19 @@ export default function ProjectDetail() {
           >
             {project.title}
           </h1>
+          {projectBrands.length > 0 && (
+            <ul
+              data-testid="project-brands"
+              aria-label={lang === "es" ? "Rodado con" : "Shot with"}
+              className="mt-4 md:mt-7 flex min-h-[1.75rem] flex-wrap items-center gap-x-5 gap-y-3 md:gap-x-9 [--logo:34px] md:[--logo:52px]"
+            >
+              {projectBrands.map((b) => (
+                <li key={b.id} className="flex items-center" title={b.name}>
+                  <BrandLogo url={brandLogos[b.id]} name={b.name} className="[&>img]:opacity-85" />
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
         {/* Cartel: pequeño junto al título en móvil; grande y fijo en escritorio */}
@@ -567,7 +567,7 @@ export default function ProjectDetail() {
                       value: r.lines ? (
                         <CodedLines lines={r.lines} />
                       ) : (
-                        <BrandValue text={r.value} logo={r.brand && brandLogos[r.brand]} brandName={r.brandName} />
+                        r.value
                       ),
                     }))}
                   />

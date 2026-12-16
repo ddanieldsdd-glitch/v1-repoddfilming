@@ -1,17 +1,13 @@
 import { useState } from "react";
-import { BRANDS, detectBrand } from "../../../lib/projectSheet";
+import { BRANDS, getProjectBrands } from "../../../lib/projectSheet";
 import { ImageUrlField } from "./ImageUrlField";
 import { PLATFORMS, detectPlatform } from "../../../lib/watchLinks";
 
-/** Marcas que ya aparecen en la cámara u ópticas de algún proyecto. */
+/** Marcas que ya aparecen en la cámara, ópticas o emulsión de algún proyecto. */
 function usedBrandIds(projects = []) {
   const ids = new Set();
   projects.forEach((p) => {
-    const t = p?.technical || {};
-    const cam = detectBrand(t.camera, "camera");
-    const lens = detectBrand(t.lenses, "lens");
-    if (cam) ids.add(cam.id);
-    if (lens) ids.add(lens.id);
+    getProjectBrands(p).forEach((b) => ids.add(b.id));
     [p?.watch_link, p?.external_link].forEach((href) => {
       const platform = href && detectPlatform(href);
       if (platform) ids.add(platform.id);
@@ -21,8 +17,8 @@ function usedBrandIds(projects = []) {
 }
 
 /**
- * Logos de marcas de cámara y ópticas. Se suben una vez; la web los pone sola
- * delante de la cámara / ópticas de cada proyecto cuando reconoce la marca.
+ * Logos de marcas de cámara, ópticas y película. Se suben una vez; la web los pone
+ * sola bajo el título de cada proyecto cuando reconoce la marca.
  */
 export const BrandLogosField = ({ items = [], projects = [], onChange }) => {
   const [showAll, setShowAll] = useState(false);
@@ -40,8 +36,9 @@ export const BrandLogosField = ({ items = [], projects = [], onChange }) => {
   return (
     <div className="md:col-span-2 space-y-3" data-testid="admin-brand-logos">
       <p className="text-[11px] text-neutral-500">
-        Sube el logo oficial de cada marca (de su web o kit de prensa, mejor PNG transparente o SVG). En cada proyecto, si la cámara o las ópticas
-        nombran la marca («ARRI Alexa Mini», «Cooke S4/i»…), el logo sale en blanco delante. Igual con las plataformas (IMDb, Filmin, Vimeo…) en los enlaces del proyecto. Sin logo, se ve solo el nombre.
+        Sube el logo oficial de cada marca, mejor PNG transparente o SVG. Si la cámara, las ópticas o la emulsión de un proyecto nombran la marca
+        («ARRI Alexa Mini», «Cooke S4/i», «Kodak Vision3 500T»…), su logo sale en blanco bajo el título. Los de plataformas (IMDb, Filmin, Vimeo…) salen en los enlaces.
+        La web quita los márgenes y los fondos lisos ella sola.
       </p>
       {shown.length === 0 && (
         <p className="text-[11px] text-neutral-500">Aún no hay marcas reconocidas en los proyectos.</p>
@@ -54,6 +51,7 @@ export const BrandLogosField = ({ items = [], projects = [], onChange }) => {
               value={logoOf(b.id)}
               onChange={(url) => setLogo(b.id, url)}
               assetType="site"
+              previewFit="contain"
             />
           </div>
         ))}
