@@ -1,4 +1,4 @@
-import { getProjectCredits, getTechnicalNotes, parseEmulsion, emulsionsForGauge, detectBrand, withEssentialCredits, getBrandLogos, getProjectBrands } from "./projectSheet";
+import { getProjectCredits, splitProjectCredits, getTechnicalNotes, parseEmulsion, emulsionsForGauge, detectBrand, withEssentialCredits, getBrandLogos, getProjectBrands } from "./projectSheet";
 
 describe("getProjectCredits", () => {
   it("starts with director and company from the basic fields and groups shared roles", () => {
@@ -115,5 +115,23 @@ describe("getProjectBrands", () => {
     expect(ids({ technical: { camera: "Blackmagic Pyxis 6K", lenses: "DZOFilm Vespid Prime II - Blazar Remus" } })).toEqual(["blackmagic", "dzofilm", "blazar"]);
     expect(ids({ format: "A7IV & Sigma Art" })).toEqual(["sony", "sigma"]);
     expect(ids({})).toEqual([]);
+  });
+});
+
+describe("splitProjectCredits", () => {
+  const labels = (p) => {
+    const { main, more } = splitProjectCredits(p, "es");
+    return [main.map((c) => c.label), more.map((c) => c.label)];
+  };
+  it("keeps the key roles in view and folds the rest", () => {
+    expect(labels({ director: "A", credits: [{ role: "first_ac", name: "B" }, { role: "editor", name: "C" }, { role: "gaffer", name: "D" }] }))
+      .toEqual([["Dirección", "Montaje"], ["1er ayte. de cámara", "Jefe de eléctricos"]]);
+  });
+  it("follows the choice made in the admin", () => {
+    expect(labels({ director: "A", credits: [{ role: "first_ac", name: "B", more: false }, { role: "editor", name: "C", more: true }] }))
+      .toEqual([["Dirección", "1er ayte. de cámara"], ["Montaje"]]);
+  });
+  it("shows everything when nothing would be left in view", () => {
+    expect(labels({ credits: [{ role: "gaffer", name: "D" }] })).toEqual([["Jefe de eléctricos"], []]);
   });
 });
