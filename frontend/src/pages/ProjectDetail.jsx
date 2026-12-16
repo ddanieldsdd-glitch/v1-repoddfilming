@@ -153,6 +153,10 @@ function useRevealGrid(deps = []) {
   return ref;
 }
 
+/** «Festival · Festival de San Sebastián»: el tipo sobra si el nombre ya empieza por él. */
+const repeatsType = (link, lang) =>
+  (link.label || "").toLowerCase().startsWith((linkTypeLabel(link.type, lang) || "").toLowerCase());
+
 export default function ProjectDetail() {
   const { slug } = useParams();
   const navigate = useNavigate();
@@ -313,6 +317,7 @@ export default function ProjectDetail() {
   const brandLogos = getBrandLogos(content.site);
   const projectBrands = getProjectBrands(project).filter((b) => brandLogos[b.id]);
   const watchLinks = getWatchLinks(project);
+  const synopsis = (tr(project.synopsis, lang) || "").trim();
   const typeLabel = tr(project.type, lang);
   const eyebrow = [catLabel, typeLabel !== catLabel && typeLabel].filter(Boolean).join(" · ");
 
@@ -485,71 +490,84 @@ export default function ProjectDetail() {
         {/* Sinopsis, enlaces, créditos y notas técnicas */}
         <div className={`min-w-0 ${project.poster ? "col-span-2 row-start-2 md:col-span-1 md:col-start-2" : ""}`}>
           {renderRecognitions("flex flex-wrap lg:hidden mb-6 gap-x-3.5 gap-y-3 [--logo:34px]")}
-          <p className="max-w-3xl text-[15px] md:text-base leading-relaxed text-neutral-400 whitespace-pre-line">
-            {tr(project.synopsis, lang)}
-          </p>
-
-          {projectLinks.length > 0 && (
-            <div className="mt-7" data-testid="project-links">
-              <p className="text-[11px] tracking-[0.22em] uppercase text-white/35 mb-3">
-                {tr(T.project.links, lang)}
+          {/* En pantallas anchas, las sinopsis largas van a dos columnas, alineadas con créditos y notas */}
+          <div
+            data-testid="project-synopsis"
+            className={`max-w-3xl lg:max-w-none text-[15px] md:text-base leading-relaxed text-neutral-400 ${
+              synopsis.length > 420 ? "lg:columns-2 lg:gap-12" : ""
+            }`}
+          >
+            {synopsis.split(/\n\s*\n/).map((text, i) => (
+              <p key={i} className="mb-4 last:mb-0 whitespace-pre-line [orphans:2] [widows:2]">
+                {text}
               </p>
-              <div className="flex flex-wrap gap-2.5">
-                {projectLinks.map((link, i) => (
-                  <LinkPill
-                    key={`${link.href}-${i}`}
-                    href={link.href}
-                    visual={resolveLinkVisual({ ...link, siteStyle: content.site.link_style })}
-                    prefix={linkTypeLabel(link.type, lang)}
-                    label={link.label}
-                    ariaLabel={`${linkTypeLabel(link.type, lang)} · ${link.label} — ${linkHost(link.href)}`}
-                    Icon={LINK_ICONS[link.type] || Link2}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
+            ))}
+          </div>
 
-          {(watchLinks.length > 0 || hasBts) && (
-            <div className="mt-7 flex flex-wrap gap-2.5" data-testid="project-watch">
-              {watchLinks.map((link) => {
-                const visual = resolveLinkVisual({
-                  style: link.style,
-                  siteStyle: content.site.link_style,
-                  image: link.image,
-                  logo: link.logo || (link.platform && brandLogos[link.platform.id]) || "",
-                  name: link.platform?.name,
-                });
-                return (
+          {/* Prensa y enlaces comparten fila cuando caben */}
+          <div className="flex flex-wrap items-end gap-x-2">
+            {projectLinks.length > 0 && (
+              <div className="mt-7" data-testid="project-links">
+                <p className="text-[11px] tracking-[0.22em] uppercase text-white/35 mb-3">
+                  {tr(T.project.links, lang)}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {projectLinks.map((link, i) => (
+                    <LinkPill
+                      key={`${link.href}-${i}`}
+                      href={link.href}
+                      visual={resolveLinkVisual({ ...link, siteStyle: content.site.link_style })}
+                      prefix={repeatsType(link, lang) ? "" : linkTypeLabel(link.type, lang)}
+                      label={link.label}
+                      ariaLabel={`${linkTypeLabel(link.type, lang)} · ${link.label} — ${linkHost(link.href)}`}
+                      Icon={LINK_ICONS[link.type] || Link2}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {(watchLinks.length > 0 || hasBts) && (
+              <div className={`${projectLinks.length > 0 ? "mt-2" : "mt-7"} flex flex-wrap gap-2`} data-testid="project-watch">
+                {watchLinks.map((link) => {
+                  const visual = resolveLinkVisual({
+                    style: link.style,
+                    siteStyle: content.site.link_style,
+                    image: link.image,
+                    logo: link.logo || (link.platform && brandLogos[link.platform.id]) || "",
+                    name: link.platform?.name,
+                  });
+                  return (
+                    <LinkPill
+                      key={link.href}
+                      href={link.href}
+                      visual={visual}
+                      label={watchLinkLabel(link, visual.hasMark, lang)}
+                      ariaLabel={`${watchLinkLabel(link, false, lang)} — ${link.host}`}
+                      Icon={Globe}
+                      testId={`project-link-${link.role}`}
+                    />
+                  );
+                })}
+                {hasBts && (
                   <LinkPill
-                    key={link.href}
-                    href={link.href}
-                    visual={visual}
-                    label={watchLinkLabel(link, visual.hasMark, lang)}
-                    ariaLabel={`${watchLinkLabel(link, false, lang)} — ${link.host}`}
-                    Icon={Globe}
-                    testId={`project-link-${link.role}`}
+                    onClick={() => openLightbox(project.bts, 0, "bts")}
+                    visual={resolveLinkVisual({
+                      style: getLinkStyle("", content.site.link_style).id === "text" ? "text" : "image",
+                      image: project.bts[0],
+                    })}
+                    label={`BTS · ${project.bts.length}`}
+                    ariaLabel={lang === "es" ? `Ver detrás de cámara (${project.bts.length})` : `View behind the scenes (${project.bts.length})`}
+                    arrow={false}
+                    testId="project-bts"
                   />
-                );
-              })}
-              {hasBts && (
-                <LinkPill
-                  onClick={() => openLightbox(project.bts, 0, "bts")}
-                  visual={resolveLinkVisual({
-                    style: getLinkStyle("", content.site.link_style).id === "text" ? "text" : "image",
-                    image: project.bts[0],
-                  })}
-                  label={`BTS · ${project.bts.length}`}
-                  ariaLabel={lang === "es" ? `Ver detrás de cámara (${project.bts.length})` : `View behind the scenes (${project.bts.length})`}
-                  arrow={false}
-                  testId="project-bts"
-                />
-              )}
-            </div>
-          )}
+                )}
+              </div>
+            )}
+          </div>
 
           {hasSheet && (
-            <div className="mt-10 md:mt-12 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-12">
+            <div className="mt-9 md:mt-10 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-12">
               {credits.length > 0 && (
                 <div>
                   <h2 className="mb-3 text-[11px] font-medium tracking-[0.22em] uppercase text-neutral-500">
