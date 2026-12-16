@@ -521,15 +521,12 @@ export default function ProjectDetail() {
         {/* Sinopsis, enlaces, créditos y notas técnicas */}
         <div className={`min-w-0 ${project.poster ? "col-span-2 row-start-2 md:col-span-1 md:col-start-2" : ""}`}>
           {renderRecognitions("flex flex-wrap lg:hidden mb-6 gap-x-3.5 gap-y-3 [--logo:34px]")}
-          {/* En pantallas anchas, las sinopsis largas van a dos columnas, alineadas con créditos y notas */}
           <div
             data-testid="project-synopsis"
-            className={`max-w-3xl lg:max-w-none text-[15px] md:text-base leading-relaxed text-neutral-400 ${
-              synopsis.length > 420 ? "lg:columns-2 lg:gap-12" : ""
-            }`}
+            className="max-w-5xl text-[15px] md:text-base leading-relaxed text-neutral-400"
           >
             {synopsis.split(/\n\s*\n/).map((text, i) => (
-              <p key={i} className="mb-4 last:mb-0 whitespace-pre-line [orphans:2] [widows:2]">
+              <p key={i} className="mb-4 last:mb-0 whitespace-pre-line">
                 {text}
               </p>
             ))}
