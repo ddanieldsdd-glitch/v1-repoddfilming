@@ -1,6 +1,6 @@
 import { useRef, useMemo, useEffect, useCallback, useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowUpRight, Award, Globe, Link2, Newspaper } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Award, ChevronDown, Globe, Link2, Newspaper } from "lucide-react";
 import { useContent, useLang } from "../lib/useContent";
 import { T, tr } from "../lib/i18n";
 import { VideoPlayer } from "../components/VideoPlayer";
@@ -13,7 +13,7 @@ import { optimizeCloudinaryUrl, cloudinaryResponsive, IMG, STILL_PRESETS, COVER_
 import { getProjectVideoUrl, buildProjectVideoGraph } from "../lib/videoSeo";
 import { getDetailRecognitions } from "../lib/recognitions";
 import { getProjectLinks, linkHost, linkTypeLabel } from "../lib/projectLinks";
-import { getProjectCredits, getTechnicalNotes, getBrandLogos, getProjectBrands, sheetLabel } from "../lib/projectSheet";
+import { splitProjectCredits, getTechnicalNotes, getBrandLogos, getProjectBrands, sheetLabel } from "../lib/projectSheet";
 import { CodedLines } from "../components/CodedLines";
 import { BrandLogo } from "../components/BrandLogo";
 import { LinkPill } from "../components/LinkPill";
@@ -23,18 +23,47 @@ import { getWatchLinks } from "../lib/watchLinks";
 const LINK_ICONS = { press: Newspaper, festival: Award, other: Link2 };
 
 /** Filas «etiqueta → valor» de créditos y notas técnicas. */
-const SheetList = ({ rows }) => (
-  <dl className="grid grid-cols-1 sm:grid-cols-[minmax(6.5rem,auto)_1fr] sm:gap-x-5 border-t border-white/[0.06]">
+const SheetList = ({ rows, id }) => (
+  <dl id={id} className="grid grid-cols-[8.75rem_1fr] sm:grid-cols-[minmax(6.5rem,auto)_1fr] gap-x-4 sm:gap-x-5 border-t border-white/[0.06]">
     {rows.map((r) => (
-      <div key={r.label} className="contents">
-        <dt className="pt-3 sm:py-2 sm:border-b border-white/[0.06] text-[10px] tracking-[0.2em] uppercase text-neutral-500 leading-[1.9]">
+      <div key={r.label} className={r.folded ? "hidden md:contents" : "contents"}>
+        <dt className="py-2.5 sm:py-2 border-b border-white/[0.06] text-[10px] tracking-[0.14em] sm:tracking-[0.2em] uppercase text-neutral-500 leading-[1.9]">
           {r.label}
         </dt>
-        <dd className="pt-0.5 pb-3 sm:py-2 border-b border-white/[0.06] text-[14px] sm:text-[13px] leading-snug text-neutral-200 min-w-0">{r.value}</dd>
+        <dd className="py-2.5 sm:py-2 border-b border-white/[0.06] text-[14px] sm:text-[13px] leading-snug text-neutral-200 min-w-0">{r.value}</dd>
       </div>
     ))}
   </dl>
 );
+
+/** Créditos: en el móvil, los principales y un «Ver más»; desde tablet, todos. */
+const CreditsList = ({ main, more, lang }) => {
+  const [open, setOpen] = useState(false);
+  const row = (c, folded) => ({
+    label: c.label,
+    folded,
+    value: c.names.map((n, i) => <span key={`${n}-${i}`} className="block">{n}</span>),
+  });
+  return (
+    <>
+      <SheetList id="project-credits" rows={[...main.map((c) => row(c, false)), ...more.map((c) => row(c, !open))]} />
+      {more.length > 0 && (
+        <button
+          type="button"
+          data-testid="credits-toggle"
+          aria-expanded={open}
+          aria-controls="project-credits"
+          onClick={() => setOpen((v) => !v)}
+          className="md:hidden flex w-full min-h-[44px] items-center justify-between text-[10px] tracking-[0.2em] uppercase text-neutral-300 outline-none focus-visible:ring-1 focus-visible:ring-white/40"
+          style={{ WebkitTapHighlightColor: "transparent" }}
+        >
+          {open ? (lang === "es" ? "Ver menos" : "Show less") : `${lang === "es" ? "Ver más" : "Show more"} (${more.length})`}
+          <ChevronDown className={`h-4 w-4 text-white/45 transition-transform duration-300 ${open ? "rotate-180" : ""}`} strokeWidth={1.5} />
+        </button>
+      )}
+    </>
+  );
+};
 
 import { getVimeoPosterUrl } from "../lib/vimeo";
 
@@ -152,6 +181,10 @@ function useRevealGrid(deps = []) {
   }, deps);
   return ref;
 }
+
+/** «Festival · Festival de San Sebastián»: el tipo sobra si el nombre ya empieza por él. */
+const repeatsType = (link, lang) =>
+  (link.label || "").toLowerCase().startsWith((linkTypeLabel(link.type, lang) || "").toLowerCase());
 
 export default function ProjectDetail() {
   const { slug } = useParams();
@@ -307,14 +340,17 @@ export default function ProjectDetail() {
     getVimeoPosterUrl(heroVideoUrl);
   const hasRecognitions = detailRecognitions.length > 0;
   const projectLinks = getProjectLinks(project);
-  const credits = getProjectCredits(project, lang);
+  const credits = splitProjectCredits(project, lang);
   const technical = getTechnicalNotes(project, lang);
-  const hasSheet = credits.length > 0 || technical.rows.length > 0;
+  const hasSheet = credits.main.length > 0 || technical.rows.length > 0;
   const brandLogos = getBrandLogos(content.site);
   const projectBrands = getProjectBrands(project).filter((b) => brandLogos[b.id]);
   const watchLinks = getWatchLinks(project);
+  const synopsis = (tr(project.synopsis, lang) || "").trim();
   const typeLabel = tr(project.type, lang);
-  const eyebrow = [catLabel, typeLabel !== catLabel && typeLabel].filter(Boolean).join(" · ");
+  // «Ficción · Cortometraje de Ficción»: si el tipo ya nombra la categoría, basta con el tipo.
+  const repeatsCategory = (typeLabel || "").toLowerCase().includes((catLabel || "").toLowerCase());
+  const eyebrow = [!(typeLabel && repeatsCategory) && catLabel, typeLabel].filter(Boolean).join(" · ");
 
   // Más de cuatro premios se reparten en dos filas parejas, sin dejar uno suelto.
   const awardCount = detailRecognitions.length;
@@ -424,7 +460,7 @@ export default function ProjectDetail() {
         {/* Título */}
         <div className={`lg:flex lg:items-end lg:justify-between lg:gap-12 ${project.poster ? "col-start-2 row-start-1 min-w-0 self-end md:self-start" : ""}`}>
           <div className="min-w-0">
-            <p className="text-[11px] tracking-[0.22em] uppercase text-neutral-500 mb-2.5">
+            <p className="text-[10px] md:text-[11px] tracking-[0.14em] md:tracking-[0.22em] uppercase text-neutral-500 mb-2.5">
               {eyebrow}{project.year && ` — ${project.year}`}
             </p>
             <h1
@@ -485,77 +521,87 @@ export default function ProjectDetail() {
         {/* Sinopsis, enlaces, créditos y notas técnicas */}
         <div className={`min-w-0 ${project.poster ? "col-span-2 row-start-2 md:col-span-1 md:col-start-2" : ""}`}>
           {renderRecognitions("flex flex-wrap lg:hidden mb-6 gap-x-3.5 gap-y-3 [--logo:34px]")}
-          <p className="max-w-3xl text-[15px] md:text-base leading-relaxed text-neutral-400 whitespace-pre-line">
-            {tr(project.synopsis, lang)}
-          </p>
-
-          {projectLinks.length > 0 && (
-            <div className="mt-7" data-testid="project-links">
-              <p className="text-[11px] tracking-[0.22em] uppercase text-white/35 mb-3">
-                {tr(T.project.links, lang)}
+          <div
+            data-testid="project-synopsis"
+            className="max-w-5xl text-[15px] md:text-base leading-relaxed text-neutral-400"
+          >
+            {synopsis.split(/\n\s*\n/).map((text, i) => (
+              <p key={i} className="mb-4 last:mb-0 whitespace-pre-line">
+                {text}
               </p>
-              <div className="flex flex-wrap gap-2.5">
-                {projectLinks.map((link, i) => (
-                  <LinkPill
-                    key={`${link.href}-${i}`}
-                    href={link.href}
-                    visual={resolveLinkVisual({ ...link, siteStyle: content.site.link_style })}
-                    prefix={linkTypeLabel(link.type, lang)}
-                    label={link.label}
-                    ariaLabel={`${linkTypeLabel(link.type, lang)} · ${link.label} — ${linkHost(link.href)}`}
-                    Icon={LINK_ICONS[link.type] || Link2}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
+            ))}
+          </div>
 
-          {(watchLinks.length > 0 || hasBts) && (
-            <div className="mt-7 flex flex-wrap gap-2.5" data-testid="project-watch">
-              {watchLinks.map((link) => {
-                const visual = resolveLinkVisual({
-                  style: link.style,
-                  siteStyle: content.site.link_style,
-                  image: link.image,
-                  logo: link.logo || (link.platform && brandLogos[link.platform.id]) || "",
-                  name: link.platform?.name,
-                });
-                return (
+          {/* Prensa y enlaces comparten fila cuando caben */}
+          <div className="flex flex-wrap items-end gap-x-2">
+            {projectLinks.length > 0 && (
+              <div className="mt-7" data-testid="project-links">
+                <p className="text-[11px] tracking-[0.22em] uppercase text-white/35 mb-3">
+                  {tr(T.project.links, lang)}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {projectLinks.map((link, i) => (
+                    <LinkPill
+                      key={`${link.href}-${i}`}
+                      href={link.href}
+                      visual={resolveLinkVisual({ ...link, siteStyle: content.site.link_style })}
+                      prefix={repeatsType(link, lang) ? "" : linkTypeLabel(link.type, lang)}
+                      label={link.label}
+                      ariaLabel={`${linkTypeLabel(link.type, lang)} · ${link.label} — ${linkHost(link.href)}`}
+                      Icon={LINK_ICONS[link.type] || Link2}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {(watchLinks.length > 0 || hasBts) && (
+              <div className={`${projectLinks.length > 0 ? "mt-2" : "mt-7"} flex flex-wrap gap-2`} data-testid="project-watch">
+                {watchLinks.map((link) => {
+                  const visual = resolveLinkVisual({
+                    style: link.style,
+                    siteStyle: content.site.link_style,
+                    image: link.image,
+                    logo: link.logo || (link.platform && brandLogos[link.platform.id]) || "",
+                    name: link.platform?.name,
+                  });
+                  return (
+                    <LinkPill
+                      key={link.href}
+                      href={link.href}
+                      visual={visual}
+                      label={watchLinkLabel(link, visual.hasMark, lang)}
+                      ariaLabel={`${watchLinkLabel(link, false, lang)} — ${link.host}`}
+                      Icon={Globe}
+                      testId={`project-link-${link.role}`}
+                    />
+                  );
+                })}
+                {hasBts && (
                   <LinkPill
-                    key={link.href}
-                    href={link.href}
-                    visual={visual}
-                    label={watchLinkLabel(link, visual.hasMark, lang)}
-                    ariaLabel={`${watchLinkLabel(link, false, lang)} — ${link.host}`}
-                    Icon={Globe}
-                    testId={`project-link-${link.role}`}
+                    onClick={() => openLightbox(project.bts, 0, "bts")}
+                    visual={resolveLinkVisual({
+                      style: getLinkStyle("", content.site.link_style).id === "text" ? "text" : "image",
+                      image: project.bts[0],
+                    })}
+                    label={`BTS · ${project.bts.length}`}
+                    ariaLabel={lang === "es" ? `Ver detrás de cámara (${project.bts.length})` : `View behind the scenes (${project.bts.length})`}
+                    arrow={false}
+                    testId="project-bts"
                   />
-                );
-              })}
-              {hasBts && (
-                <LinkPill
-                  onClick={() => openLightbox(project.bts, 0, "bts")}
-                  visual={resolveLinkVisual({
-                    style: getLinkStyle("", content.site.link_style).id === "text" ? "text" : "image",
-                    image: project.bts[0],
-                  })}
-                  label={`BTS · ${project.bts.length}`}
-                  ariaLabel={lang === "es" ? `Ver detrás de cámara (${project.bts.length})` : `View behind the scenes (${project.bts.length})`}
-                  arrow={false}
-                  testId="project-bts"
-                />
-              )}
-            </div>
-          )}
+                )}
+              </div>
+            )}
+          </div>
 
           {hasSheet && (
-            <div className="mt-10 md:mt-12 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-12">
-              {credits.length > 0 && (
+            <div className="mt-9 md:mt-10 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-12">
+              {credits.main.length > 0 && (
                 <div>
                   <h2 className="mb-3 text-[11px] font-medium tracking-[0.22em] uppercase text-neutral-500">
                     {sheetLabel("credits", lang)}
                   </h2>
-                  <SheetList rows={credits.map((c) => ({ label: c.label, value: c.names.map((n, i) => <span key={`${n}-${i}`} className="block">{n}</span>) }))} />
+                  <CreditsList key={project.slug} main={credits.main} more={credits.more} lang={lang} />
                 </div>
               )}
               {technical.rows.length > 0 && (

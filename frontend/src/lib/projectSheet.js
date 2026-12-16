@@ -163,11 +163,33 @@ export function creditRoleLabel(credit, lang = "es") {
   return role ? role[lang] || role.es : "";
 }
 
+/** Funciones que se ven de entrada en el móvil si en el admin no se elige otra cosa. */
+const KEY_ROLES = ["director", "production_company", "producer", "dop", "editor", "colorist"];
+
+/** ¿Va este crédito dentro de «Ver más» en el móvil? Manda `credit.more`; si no está, la función. */
+export const isCreditFolded = (credit) =>
+  typeof credit?.more === "boolean" ? credit.more : !KEY_ROLES.includes(credit?.role);
+
 /**
  * Créditos agrupados por función, en el orden de la lista del admin:
  * [{ label, names: ["…", "…"] }]. Dirección y productora salen de los campos básicos.
  */
 export function getProjectCredits(project, lang = "es") {
+  return groupCredits(project, lang).map(({ label, names }) => ({ label, names }));
+}
+
+/**
+ * Los mismos créditos repartidos: { main, more }. Conservan el orden del admin dentro
+ * de cada parte; una función con varias personas se ve si alguna de ellas está a la vista.
+ */
+export function splitProjectCredits(project, lang = "es") {
+  const groups = groupCredits(project, lang);
+  const main = groups.filter((g) => !g.folded);
+  const more = groups.filter((g) => g.folded);
+  return main.length ? { main, more } : { main: more, more: [] };
+}
+
+function groupCredits(project, lang) {
   const own = (Array.isArray(project?.credits) ? project.credits : []).filter((c) => clean(c?.name));
   // Dirección y productora vienen de «Básico» salvo que los créditos ya las incluyan.
   const base = [
@@ -182,8 +204,10 @@ export function getProjectCredits(project, lang = "es") {
     const label = creditRoleLabel(credit, lang);
     if (!label) return;
     const existing = groups.find((g) => g.label === label);
-    if (existing) existing.names.push(clean(credit.name));
-    else groups.push({ label, names: [clean(credit.name)] });
+    if (existing) {
+      existing.names.push(clean(credit.name));
+      existing.folded = existing.folded && isCreditFolded(credit);
+    } else groups.push({ label, names: [clean(credit.name)], folded: isCreditFolded(credit) });
   });
   return groups;
 }

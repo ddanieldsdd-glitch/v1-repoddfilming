@@ -76,7 +76,11 @@ export const BrandLogo = ({ url, name = "", white = true, className = "", fallba
   return (
     <span
       className={`inline-block shrink-0 transition-opacity duration-500 ${logo ? "opacity-100" : "opacity-0"} ${className}`}
-      style={{ height: `calc(var(--logo, 36px) * ${k.toFixed(3)})`, aspectRatio: String(logo?.ratio || 2) }}
+      // Ancho explícito: con aspect-ratio, Safari reserva el ancho natural de la imagen y apila los logos.
+      style={{
+        height: `calc(var(--logo, 36px) * ${k.toFixed(3)})`,
+        width: `calc(var(--logo, 36px) * ${(k * (logo?.ratio || 2)).toFixed(3)})`,
+      }}
     >
       {logo && (
         <img
