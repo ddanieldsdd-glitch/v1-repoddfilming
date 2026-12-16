@@ -32,7 +32,9 @@ function processLogo(url, white) {
       const source = ctx.getImageData(0, 0, w, h);
       const result = whitenLogo(source.data, w, h);
       if (!result) return { src, ratio: w / h, filter: false };
-      if (white) source.data.set(result.data);
+      // "plate": solo se toca lo que trae fondo o placa; el resto conserva su dibujo.
+      const recolor = white === "plate" ? result.kind !== "glyph" : white;
+      if (recolor) source.data.set(result.data);
       const { box } = result;
       canvas.width = box.w;
       canvas.height = box.h;
@@ -40,7 +42,7 @@ function processLogo(url, white) {
       return { src: canvas.toDataURL("image/png"), ratio: box.w / box.h, filter: false };
     })
     // Servidor sin CORS: se enseña tal cual, con el filtro CSS de siempre.
-    .catch(() => load(false).then((img) => ({ src, ratio: img.naturalWidth / img.naturalHeight || 2, filter: white })));
+    .catch(() => load(false).then((img) => ({ src, ratio: img.naturalWidth / img.naturalHeight || 2, filter: white === true })));
 
   cache.set(key, promise);
   promise.catch(() => cache.delete(key));
@@ -51,6 +53,7 @@ function processLogo(url, white) {
  * Logo en blanco, sin márgenes sobrantes y con tamaño óptico parejo: los alargados
  * salen más bajos y los compactos más altos. El tamaño va en la variable CSS
  * `--logo` (lado de un logo cuadrado), p. ej. className="[--logo:36px]".
+ * white="plate" solo limpia los que traen fondo (premios: el laurel conserva su detalle).
  */
 export const BrandLogo = ({ url, name = "", white = true, className = "", fallback = null }) => {
   const [logo, setLogo] = useState(null);
