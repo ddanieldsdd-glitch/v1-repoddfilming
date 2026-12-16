@@ -18,7 +18,7 @@ function usedBrandIds(projects = []) {
 
 /**
  * Logos de marcas de cámara, ópticas y película. Se suben una vez; la web los pone
- * sola bajo el título de cada proyecto cuando reconoce la marca.
+ * sola bajo las notas técnicas de cada proyecto cuando reconoce la marca.
  */
 export const BrandLogosField = ({ items = [], projects = [], onChange }) => {
   const [showAll, setShowAll] = useState(false);
@@ -37,7 +37,7 @@ export const BrandLogosField = ({ items = [], projects = [], onChange }) => {
     <div className="md:col-span-2 space-y-3" data-testid="admin-brand-logos">
       <p className="text-[11px] text-neutral-500">
         Sube el logo oficial de cada marca, mejor PNG transparente o SVG. Si la cámara, las ópticas o la emulsión de un proyecto nombran la marca
-        («ARRI Alexa Mini», «Cooke S4/i», «Kodak Vision3 500T»…), su logo sale en blanco bajo el título. Los de plataformas (IMDb, Filmin, Vimeo…) salen en los enlaces.
+        («ARRI Alexa Mini», «Cooke S4/i», «Kodak Vision3 500T»…), su logo sale en blanco bajo las notas técnicas. Los de plataformas (IMDb, Filmin, Vimeo…) salen en los enlaces.
         La web quita los márgenes y los fondos lisos ella sola.
       </p>
       {shown.length === 0 && (
