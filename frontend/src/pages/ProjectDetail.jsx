@@ -13,7 +13,7 @@ import { optimizeCloudinaryUrl, cloudinaryResponsive, IMG, STILL_PRESETS, COVER_
 import { getProjectVideoUrl, buildProjectVideoGraph } from "../lib/videoSeo";
 import { getDetailRecognitions } from "../lib/recognitions";
 import { getProjectLinks, linkHost, linkTypeLabel } from "../lib/projectLinks";
-import { splitProjectCredits, getTechnicalNotes, getBrandLogos, getProjectBrands, sheetLabel } from "../lib/projectSheet";
+import { splitProjectCredits, getTechnicalNotes, getBrandLogos, getMobileCredits, getProjectBrands, sheetLabel } from "../lib/projectSheet";
 import { CodedLines } from "../components/CodedLines";
 import { BrandLogo } from "../components/BrandLogo";
 import { LinkPill } from "../components/LinkPill";
@@ -22,52 +22,81 @@ import { getWatchLinks } from "../lib/watchLinks";
 
 const LINK_ICONS = { press: Newspaper, festival: Award, other: Link2 };
 
-/** Filas «etiqueta → valor» de créditos y notas técnicas. */
-const SheetList = ({ rows, id }) => (
-  <dl id={id} className="grid grid-cols-[8.75rem_1fr] sm:grid-cols-[minmax(6.5rem,auto)_1fr] gap-x-4 sm:gap-x-5 border-t border-white/[0.06]">
-    {rows.map((r) => (
-      <div key={r.label} className={r.folded ? r.foldedAlways ? "hidden" : "hidden md:contents" : "contents"}>
-        <dt className="py-2.5 sm:py-2 border-b border-white/[0.06] text-[10px] tracking-[0.14em] sm:tracking-[0.2em] uppercase text-neutral-500 leading-[1.9]">
-          {r.label}
-        </dt>
-        <dd className="py-2.5 sm:py-2 border-b border-white/[0.06] text-[14px] sm:text-[13px] leading-snug text-neutral-200 min-w-0">{r.value}</dd>
-      </div>
-    ))}
-  </dl>
-);
+/** Clases de una fila (o del botón) según se vea en móvil y en escritorio. */
+const showOn = (mobile, desktop, display) => {
+  if (mobile && desktop) return display.base;
+  if (mobile) return `${display.base} md:hidden`;
+  return desktop ? `hidden ${display.md}` : "hidden";
+};
+const ROW = { base: "contents", md: "md:contents" };
+const TOGGLE = { base: "flex", md: "md:flex" };
 
-/** A partir de este número de créditos, «Ver más» sale también en ordenador. */
-const DESKTOP_CREDITS = 6;
+/** Con una sola fila plegada, el botón ocuparía lo mismo que la fila: se deja a la vista. */
+const worthFolding = (n) => (n > 1 ? n : 0);
 
-/** Créditos: los principales y un «Ver más». En pantallas grandes solo se pliegan si hay muchos. */
-const CreditsList = ({ main, more, lang }) => {
+/**
+ * Filas «etiqueta → valor» de créditos y notas técnicas, con un «Ver más».
+ * `foldMobile` / `foldDesktop` marcan las filas que se pliegan en cada tamaño.
+ */
+const SheetList = ({ rows, id, lang }) => {
   const [open, setOpen] = useState(false);
-  const many = main.length + more.length > DESKTOP_CREDITS;
-  const row = (c, folded) => ({
-    label: c.label,
-    folded,
-    foldedAlways: many,
-    value: c.names.map((n, i) => <span key={`${n}-${i}`} className="block">{n}</span>),
-  });
+  const mobile = worthFolding(rows.filter((r) => r.foldMobile).length);
+  const desktop = rows.filter((r) => r.foldDesktop).length;
+  const more = lang === "es" ? "Ver más" : "Show more";
   return (
     <>
-      <SheetList id="project-credits" rows={[...main.map((c) => row(c, false)), ...more.map((c) => row(c, !open))]} />
-      {more.length > 0 && (
+      <dl id={id} className="grid grid-cols-[8.75rem_1fr] sm:grid-cols-[minmax(6.5rem,auto)_1fr] gap-x-4 sm:gap-x-5 border-t border-white/[0.06]">
+        {rows.map((r) => (
+          <div key={r.label} className={showOn(open || !mobile || !r.foldMobile, open || !r.foldDesktop, ROW)}>
+            <dt className="py-2.5 sm:py-2 border-b border-white/[0.06] text-[10px] tracking-[0.14em] sm:tracking-[0.2em] uppercase text-neutral-500 leading-[1.9]">
+              {r.label}
+            </dt>
+            <dd className="py-2.5 sm:py-2 border-b border-white/[0.06] text-[14px] sm:text-[13px] leading-snug text-neutral-200 min-w-0">{r.value}</dd>
+          </div>
+        ))}
+      </dl>
+      {(mobile > 0 || desktop > 0) && (
         <button
           type="button"
-          data-testid="credits-toggle"
+          data-testid={`${id}-toggle`}
           aria-expanded={open}
-          aria-controls="project-credits"
+          aria-controls={id}
           onClick={() => setOpen((v) => !v)}
-          className={`${many ? "" : "md:hidden"} flex w-full min-h-[44px] items-center justify-between text-[10px] tracking-[0.2em] uppercase text-neutral-400 outline-none transition-colors hover:text-white focus-visible:ring-1 focus-visible:ring-white/40`}
+          className={`${showOn(mobile > 0, desktop > 0, TOGGLE)} w-full min-h-[44px] items-center justify-between text-[10px] tracking-[0.2em] uppercase text-neutral-400 outline-none transition-colors hover:text-white focus-visible:ring-1 focus-visible:ring-white/40`}
           style={{ WebkitTapHighlightColor: "transparent" }}
         >
-          {open ? (lang === "es" ? "Ver menos" : "Show less") : `${lang === "es" ? "Ver más" : "Show more"} (${more.length})`}
+          {open ? (
+            <span>{lang === "es" ? "Ver menos" : "Show less"}</span>
+          ) : (
+            <>
+              <span className="md:hidden">{more} ({mobile})</span>
+              <span className="hidden md:inline">{more} ({desktop})</span>
+            </>
+          )}
           <ChevronDown className={`h-4 w-4 text-white/45 transition-transform duration-300 ${open ? "rotate-180" : ""}`} strokeWidth={1.5} />
         </button>
       )}
     </>
   );
+};
+
+/** A partir de este número de créditos, «Ver más» sale también en ordenador. */
+const DESKTOP_CREDITS = 6;
+
+/** Notas técnicas a la vista en el móvil: cámara y ópticas. */
+const MOBILE_NOTES = 2;
+
+/** Créditos: en móvil, dirección y producción; en escritorio se pliegan los secundarios si hay muchos. */
+const creditRows = ({ main, more }) => {
+  const all = [...main, ...more];
+  const mobile = getMobileCredits(all);
+  const many = all.length > DESKTOP_CREDITS;
+  return all.map((c) => ({
+    label: c.label,
+    foldMobile: !mobile.includes(c),
+    foldDesktop: many && more.includes(c),
+    value: c.names.map((n, i) => <span key={`${n}-${i}`} className="block">{n}</span>),
+  }));
 };
 
 import { getVimeoPosterUrl } from "../lib/vimeo";
@@ -348,9 +377,12 @@ export default function ProjectDetail() {
   const credits = splitProjectCredits(project, lang);
   const technical = getTechnicalNotes(project, lang);
   const hasSheet = credits.main.length > 0 || technical.rows.length > 0;
+  const watchLinks = getWatchLinks(project);
+  const hasLinks = projectLinks.length > 0 || watchLinks.length > 0 || hasBts;
+  const hasDetails = hasLinks || hasSheet;
+  const textColumn = project.poster ? "col-span-2 md:col-span-1 md:col-start-2" : "";
   const brandLogos = getBrandLogos(content.site);
   const projectBrands = getProjectBrands(project).filter((b) => brandLogos[b.id]);
-  const watchLinks = getWatchLinks(project);
   const synopsis = (tr(project.synopsis, lang) || "").trim();
   const typeLabel = tr(project.type, lang);
   // «Ficción · Cortometraje de Ficción»: si el tipo ya nombra la categoría, basta con el tipo.
@@ -450,16 +482,17 @@ export default function ProjectDetail() {
         </div>
       </section>
 
-      {/* ── FICHA: cartel fijo | título, sinopsis, créditos y técnica ── */}
+      {/* ── FICHA: cartel fijo | título, sinopsis, enlaces, créditos y técnica. Debajo, los
+             fotogramas; en el móvil suben justo detrás de la sinopsis ── */}
       <section
         ref={metaRef}
         data-testid="project-sheet"
-        className={`reveal px-4 sm:px-6 md:px-10 lg:px-14 pt-7 pb-12 md:pt-10 md:pb-16 grid gap-x-5 md:gap-x-10 lg:gap-x-16 gap-y-6 md:gap-y-7 md:grid-rows-[auto_1fr] md:items-start ${
+        className={`reveal px-4 sm:px-6 md:px-10 lg:px-14 pt-7 pb-12 md:pt-10 md:pb-14 grid gap-x-5 md:gap-x-10 lg:gap-x-16 gap-y-6 md:gap-y-7 md:grid-rows-[auto_auto_1fr] md:items-start ${
           project.poster ? "grid-cols-[92px_minmax(0,1fr)] md:grid-cols-[minmax(0,280px)_1fr] lg:grid-cols-[minmax(0,340px)_1fr]" : "grid-cols-1"
         }`}
       >
         {/* Título */}
-        <div className={`min-w-0 ${project.poster ? "col-start-2 row-start-1 self-end md:self-start" : ""}`}>
+        <div className={`min-w-0 row-start-1 ${project.poster ? "col-start-2 self-end md:self-start" : ""}`}>
           <p className="text-[10px] md:text-[11px] tracking-[0.14em] md:tracking-[0.22em] uppercase text-neutral-500 mb-2.5">
             {eyebrow}{project.year && ` — ${project.year}`}
           </p>
@@ -474,7 +507,9 @@ export default function ProjectDetail() {
 
         {/* Cartel: pequeño junto al título en móvil; grande y fijo en escritorio */}
         {project.poster && (
-          <div className="col-start-1 row-start-1 md:row-span-2 md:sticky md:top-24">
+          // La columna ocupa el alto de la ficha y frena al cartel antes de los fotogramas.
+          <div className="col-start-1 row-start-1 md:row-span-3 md:self-stretch">
+            <div className="md:sticky md:top-24">
               <button
                 type="button"
                 onClick={() => openLightbox([project.poster], 0, "poster")}
@@ -501,11 +536,12 @@ export default function ProjectDetail() {
                   </div>
                 </div>
               </button>
+            </div>
           </div>
         )}
 
-        {/* Sinopsis, enlaces, créditos y notas técnicas */}
-        <div className={`min-w-0 ${project.poster ? "col-span-2 row-start-2 md:col-span-1 md:col-start-2" : ""}`}>
+        {/* Premios (móvil) y sinopsis */}
+        <div className={`min-w-0 row-start-2 ${textColumn}`}>
           {renderRecognitions("flex md:hidden mb-6 gap-x-3.5 gap-y-3 [--logo:34px]")}
           <div
             data-testid="project-synopsis"
@@ -517,223 +553,234 @@ export default function ProjectDetail() {
               </p>
             ))}
           </div>
+        </div>
 
-          {/* Prensa, festivales, plataformas y BTS, en una sola tira */}
-          {(projectLinks.length > 0 || watchLinks.length > 0 || hasBts) && (
-            <div className="mt-7" data-testid="project-links">
-              <h2 className="mb-3 text-[11px] font-medium tracking-[0.22em] uppercase text-neutral-500">
-                {tr(T.project.links, lang)}
-              </h2>
-              <div className="flex flex-wrap gap-2">
-                {projectLinks.map((link, i) => (
-                  <LinkPill
-                    key={`${link.href}-${i}`}
-                    href={link.href}
-                    visual={resolveLinkVisual({ ...link, siteStyle: content.site.link_style })}
-                    prefix={repeatsType(link, lang) ? "" : linkTypeLabel(link.type, lang)}
-                    label={link.label}
-                    ariaLabel={`${linkTypeLabel(link.type, lang)} · ${link.label} — ${linkHost(link.href)}`}
-                    Icon={LINK_ICONS[link.type] || Link2}
-                  />
-                ))}
-                {watchLinks.map((link) => {
-                  const visual = resolveLinkVisual({
-                    style: link.style,
-                    siteStyle: content.site.link_style,
-                    image: link.image,
-                    logo: link.logo || (link.platform && brandLogos[link.platform.id]) || "",
-                    name: link.platform?.name,
-                  });
-                  return (
+        {/* Enlaces, créditos y notas técnicas */}
+        {hasDetails && (
+          <div className={`min-w-0 row-start-4 md:row-start-3 ${textColumn}`}>
+            {/* Prensa, festivales, plataformas y BTS, en una sola tira */}
+            {hasLinks && (
+              <div data-testid="project-links">
+                <h2 className="mb-3 text-[11px] font-medium tracking-[0.22em] uppercase text-neutral-500">
+                  {tr(T.project.links, lang)}
+                </h2>
+                <div className="flex flex-wrap gap-2">
+                  {projectLinks.map((link, i) => (
                     <LinkPill
-                      key={link.href}
+                      key={`${link.href}-${i}`}
                       href={link.href}
-                      visual={visual}
-                      label={watchLinkLabel(link, visual.hasMark, lang)}
-                      ariaLabel={`${watchLinkLabel(link, false, lang)} — ${link.host}`}
-                      Icon={Globe}
-                      testId={`project-link-${link.role}`}
+                      visual={resolveLinkVisual({ ...link, siteStyle: content.site.link_style })}
+                      prefix={repeatsType(link, lang) ? "" : linkTypeLabel(link.type, lang)}
+                      label={link.label}
+                      ariaLabel={`${linkTypeLabel(link.type, lang)} · ${link.label} — ${linkHost(link.href)}`}
+                      Icon={LINK_ICONS[link.type] || Link2}
                     />
-                  );
-                })}
-                {hasBts && (
-                  <LinkPill
-                    onClick={() => openLightbox(project.bts, 0, "bts")}
-                    visual={resolveLinkVisual({
-                      style: getLinkStyle("", content.site.link_style).id === "text" ? "text" : "image",
-                      image: project.bts[0],
-                    })}
-                    label={`BTS · ${project.bts.length}`}
-                    ariaLabel={lang === "es" ? `Ver detrás de cámara (${project.bts.length})` : `View behind the scenes (${project.bts.length})`}
-                    arrow={false}
-                    testId="project-bts"
-                  />
-                )}
-              </div>
-            </div>
-          )}
-
-          {hasSheet && (
-            <div className="mt-9 md:mt-10 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-12">
-              {credits.main.length > 0 && (
-                <div>
-                  <h2 className="mb-3 text-[11px] font-medium tracking-[0.22em] uppercase text-neutral-500">
-                    {sheetLabel("credits", lang)}
-                  </h2>
-                  <CreditsList key={project.slug} main={credits.main} more={credits.more} lang={lang} />
-                </div>
-              )}
-              {technical.rows.length > 0 && (
-                <div>
-                  <h2 className="mb-3 text-[11px] font-medium tracking-[0.22em] uppercase text-neutral-500">
-                    {sheetLabel("technical", lang)}
-                  </h2>
-                  <SheetList
-                    rows={technical.rows.map((r) => ({
-                      label: r.label,
-                      value: r.lines ? (
-                        <CodedLines lines={r.lines} />
-                      ) : (
-                        r.value
-                      ),
-                    }))}
-                  />
-                  {projectBrands.length > 0 && (
-                    <ul
-                      data-testid="project-brands"
-                      aria-label={lang === "es" ? "Rodado con" : "Shot with"}
-                      className="mt-5 flex min-h-[1rem] flex-wrap items-center gap-x-6 gap-y-3 [--logo:24px] md:[--logo:26px]"
-                    >
-                      {projectBrands.map((b) => (
-                        <li key={b.id} className="flex items-center" title={b.name}>
-                          <BrandLogo url={brandLogos[b.id]} name={b.name} className="[&>img]:opacity-60" />
-                        </li>
-                      ))}
-                    </ul>
+                  ))}
+                  {watchLinks.map((link) => {
+                    const visual = resolveLinkVisual({
+                      style: link.style,
+                      siteStyle: content.site.link_style,
+                      image: link.image,
+                      logo: link.logo || (link.platform && brandLogos[link.platform.id]) || "",
+                      name: link.platform?.name,
+                    });
+                    return (
+                      <LinkPill
+                        key={link.href}
+                        href={link.href}
+                        visual={visual}
+                        label={watchLinkLabel(link, visual.hasMark, lang)}
+                        ariaLabel={`${watchLinkLabel(link, false, lang)} — ${link.host}`}
+                        Icon={Globe}
+                        testId={`project-link-${link.role}`}
+                      />
+                    );
+                  })}
+                  {hasBts && (
+                    <LinkPill
+                      onClick={() => openLightbox(project.bts, 0, "bts")}
+                      visual={resolveLinkVisual({
+                        style: getLinkStyle("", content.site.link_style).id === "text" ? "text" : "image",
+                        image: project.bts[0],
+                      })}
+                      label={`BTS · ${project.bts.length}`}
+                      ariaLabel={lang === "es" ? `Ver detrás de cámara (${project.bts.length})` : `View behind the scenes (${project.bts.length})`}
+                      arrow={false}
+                      testId="project-bts"
+                    />
                   )}
                 </div>
-              )}
-            </div>
-          )}
-        </div>
-      </section>
+              </div>
+            )}
 
-      {/* ── GALERÍA DE STILLS ─────────────────────────────────── */}
-      {hasStills && (
-        <section className="px-1.5 sm:px-4 md:px-8 lg:px-12 pb-10 md:pb-14">
-          <div className="flex items-center gap-4 mb-3 px-1">
-            <p className="text-[11px] tracking-[0.22em] uppercase text-neutral-500 shrink-0">
-              {lang === "es" ? "Fotogramas" : "Stills"}
-            </p>
-            <div className="flex-1 h-px bg-white/6" />
-          </div>
-
-          <div ref={stillsRef} className="flex flex-col gap-1.5 sm:gap-2">
-            {/* Fila principal: 1 grande + 2 apilados */}
-            <div className="grid grid-cols-1 sm:grid-cols-[2fr_1fr] gap-1.5 sm:gap-2">
-              <button
-                type="button"
-                onClick={() => openStillsGallery(0)}
-                className="reveal-stagger group relative overflow-hidden rounded-[0.375rem] md:rounded-[0.5rem] bg-neutral-950 aspect-video cursor-zoom-in outline-none transition-all duration-500"
-                style={{ "--delay": "0ms" }}
-                aria-label={lang === "es" ? "Ver galería completa" : "View full gallery"}
-              >
-                <StillImg
-                  src={project.stills[0]}
-                  preset="hero"
-                  eager
-                  className="w-full h-full object-cover transition-all duration-700 group-hover:scale-[1.04] group-hover:brightness-[0.88]"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-                <div className="absolute bottom-4 left-4 opacity-0 group-hover:opacity-100 transition-all duration-400 translate-y-1 group-hover:translate-y-0">
-                  <span className="inline-flex items-center gap-2 text-[10px] tracking-[0.22em] uppercase text-white/80 bg-black/50 backdrop-blur-md rounded-full px-3.5 py-1.5 border border-white/10">
-                    {lang === "es" ? "Ver galería" : "View gallery"} · {project.stills.length}
-                  </span>
-                </div>
-                <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                  <span className="text-[10px] tracking-[0.22em] text-white/55">01</span>
-                </div>
-              </button>
-
-              {project.stills.length >= 2 && (
-                <div className="grid grid-rows-2 gap-1.5 sm:gap-2">
-                  {project.stills.slice(1, 3).map((src, i) => (
-                      <button
-                        key={src + i}
-                        type="button"
-                        onClick={() => openStillsGallery(i + 1)}
-                        className="reveal-stagger group relative overflow-hidden rounded-[0.375rem] md:rounded-[0.5rem] bg-neutral-950 aspect-video sm:aspect-auto cursor-zoom-in outline-none transition-all duration-500"
-                        style={{ "--delay": `${(i + 1) * 60}ms` }}
-                        aria-label={`${lang === "es" ? "Fotograma" : "Still"} ${i + 2}`}
+            {hasSheet && (
+              <div className={`${hasLinks ? "mt-9 md:mt-10" : "md:mt-3"} grid grid-cols-1 lg:grid-cols-2 gap-8 md:gap-10 lg:gap-12`}>
+                {credits.main.length > 0 && (
+                  <div>
+                    <h2 className="mb-3 text-[11px] font-medium tracking-[0.22em] uppercase text-neutral-500">
+                      {sheetLabel("credits", lang)}
+                    </h2>
+                    <SheetList id="project-credits" rows={creditRows(credits)} lang={lang} />
+                  </div>
+                )}
+                {technical.rows.length > 0 && (
+                  <div>
+                    <h2 className="mb-3 text-[11px] font-medium tracking-[0.22em] uppercase text-neutral-500">
+                      {sheetLabel("technical", lang)}
+                    </h2>
+                    <SheetList
+                      id="project-technical"
+                      lang={lang}
+                      rows={technical.rows.map((r, i) => ({
+                        label: r.label,
+                        foldMobile: i >= MOBILE_NOTES,
+                        value: r.lines ? (
+                          <CodedLines lines={r.lines} />
+                        ) : (
+                          r.value
+                        ),
+                      }))}
+                    />
+                    {projectBrands.length > 0 && (
+                      <ul
+                        data-testid="project-brands"
+                        aria-label={lang === "es" ? "Rodado con" : "Shot with"}
+                        className="mt-5 flex min-h-[1rem] flex-wrap items-center gap-x-6 gap-y-3 [--logo:24px] md:[--logo:26px]"
                       >
-                        <StillImg
-                          src={src}
-                          preset="side"
-                          eager
-                          className="w-full h-full object-cover transition-all duration-700 group-hover:scale-[1.05] group-hover:brightness-[0.88]"
-                        />
-                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors duration-500" />
-                        <div className="absolute top-2 right-2.5 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                          <span className="text-[10px] tracking-[0.22em] text-white/55">
-                            {String(i + 2).padStart(2, "0")}
-                          </span>
-                        </div>
-                      </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Segunda fila: hasta 4 fotogramas con +N en el último */}
-            {project.stills.length > 3 && (
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2">
-                {project.stills.slice(3, 7).map((src, i) => {
-                  const isLastSlot = i === 3;
-                  const remaining = project.stills.length - 7;
-                  const showCount = isLastSlot && remaining > 0;
-                  return (
-                    <button
-                      key={src + i}
-                      type="button"
-                      onClick={() => openStillsGallery(showCount ? 0 : i + 3)}
-                      className="reveal-stagger group relative overflow-hidden rounded-[0.375rem] md:rounded-[0.5rem] bg-neutral-950 aspect-video cursor-zoom-in outline-none transition-all duration-500"
-                      style={{ "--delay": `${(i + 3) * 55}ms` }}
-                      aria-label={`${lang === "es" ? "Fotograma" : "Still"} ${i + 4}`}
-                    >
-                      <StillImg
-                        src={src}
-                        preset="row"
-                        priority="low"
-                        className={`w-full h-full object-cover transition-all duration-700 ${
-                          showCount
-                            ? "brightness-[0.35]"
-                            : "group-hover:scale-[1.05] group-hover:brightness-[0.88]"
-                        }`}
-                      />
-                      {showCount ? (
-                        <div className="absolute inset-0 flex items-center justify-center">
-                          <span className="font-display text-white text-2xl sm:text-3xl font-light tracking-tight">
-                            +{remaining}
-                          </span>
-                        </div>
-                      ) : (
-                        <>
-                          <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors duration-500" />
-                          <div className="absolute top-2 right-2.5 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                            <span className="text-[10px] tracking-[0.22em] text-white/55">
-                              {String(i + 4).padStart(2, "0")}
-                            </span>
-                          </div>
-                        </>
-                      )}
-                    </button>
-                  );
-                })}
+                        {projectBrands.map((b) => (
+                          <li key={b.id} className="flex items-center" title={b.name}>
+                            <BrandLogo url={brandLogos[b.id]} name={b.name} className="[&>img]:opacity-60" />
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>
-        </section>
-      )}
+        )}
+
+        {/* ── GALERÍA DE STILLS (casi a sangre: se sale un poco del margen de la ficha) ── */}
+        {hasStills && (
+          <div
+            data-testid="project-stills"
+            className="col-span-full row-start-3 md:row-start-4 min-w-0 -mx-2.5 sm:-mx-2 mt-1 mb-3 md:mt-9 md:mb-0"
+          >
+            <div className="flex items-center gap-4 mb-3 px-1">
+              <p className="text-[11px] tracking-[0.22em] uppercase text-neutral-500 shrink-0">
+                {lang === "es" ? "Fotogramas" : "Stills"}
+              </p>
+              <div className="flex-1 h-px bg-white/6" />
+            </div>
+
+            <div ref={stillsRef} className="flex flex-col gap-1.5 sm:gap-2">
+              {/* Fila principal: 1 grande + 2 apilados */}
+              <div className="grid grid-cols-1 sm:grid-cols-[2fr_1fr] gap-1.5 sm:gap-2">
+                <button
+                  type="button"
+                  onClick={() => openStillsGallery(0)}
+                  className="reveal-stagger group relative overflow-hidden rounded-[0.375rem] md:rounded-[0.5rem] bg-neutral-950 aspect-video cursor-zoom-in outline-none transition-all duration-500"
+                  style={{ "--delay": "0ms" }}
+                  aria-label={lang === "es" ? "Ver galería completa" : "View full gallery"}
+                >
+                  <StillImg
+                    src={project.stills[0]}
+                    preset="hero"
+                    eager
+                    className="w-full h-full object-cover transition-all duration-700 group-hover:scale-[1.04] group-hover:brightness-[0.88]"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+                  <div className="absolute bottom-4 left-4 opacity-0 group-hover:opacity-100 transition-all duration-400 translate-y-1 group-hover:translate-y-0">
+                    <span className="inline-flex items-center gap-2 text-[10px] tracking-[0.22em] uppercase text-white/80 bg-black/50 backdrop-blur-md rounded-full px-3.5 py-1.5 border border-white/10">
+                      {lang === "es" ? "Ver galería" : "View gallery"} · {project.stills.length}
+                    </span>
+                  </div>
+                  <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                    <span className="text-[10px] tracking-[0.22em] text-white/55">01</span>
+                  </div>
+                </button>
+
+                {project.stills.length >= 2 && (
+                  <div className="grid grid-rows-2 gap-1.5 sm:gap-2">
+                    {project.stills.slice(1, 3).map((src, i) => (
+                        <button
+                          key={src + i}
+                          type="button"
+                          onClick={() => openStillsGallery(i + 1)}
+                          className="reveal-stagger group relative overflow-hidden rounded-[0.375rem] md:rounded-[0.5rem] bg-neutral-950 aspect-video sm:aspect-auto cursor-zoom-in outline-none transition-all duration-500"
+                          style={{ "--delay": `${(i + 1) * 60}ms` }}
+                          aria-label={`${lang === "es" ? "Fotograma" : "Still"} ${i + 2}`}
+                        >
+                          <StillImg
+                            src={src}
+                            preset="side"
+                            eager
+                            className="w-full h-full object-cover transition-all duration-700 group-hover:scale-[1.05] group-hover:brightness-[0.88]"
+                          />
+                          <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors duration-500" />
+                          <div className="absolute top-2 right-2.5 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                            <span className="text-[10px] tracking-[0.22em] text-white/55">
+                              {String(i + 2).padStart(2, "0")}
+                            </span>
+                          </div>
+                        </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Segunda fila: hasta 4 fotogramas con +N en el último */}
+              {project.stills.length > 3 && (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2">
+                  {project.stills.slice(3, 7).map((src, i) => {
+                    const isLastSlot = i === 3;
+                    const remaining = project.stills.length - 7;
+                    const showCount = isLastSlot && remaining > 0;
+                    return (
+                      <button
+                        key={src + i}
+                        type="button"
+                        onClick={() => openStillsGallery(showCount ? 0 : i + 3)}
+                        className="reveal-stagger group relative overflow-hidden rounded-[0.375rem] md:rounded-[0.5rem] bg-neutral-950 aspect-video cursor-zoom-in outline-none transition-all duration-500"
+                        style={{ "--delay": `${(i + 3) * 55}ms` }}
+                        aria-label={`${lang === "es" ? "Fotograma" : "Still"} ${i + 4}`}
+                      >
+                        <StillImg
+                          src={src}
+                          preset="row"
+                          priority="low"
+                          className={`w-full h-full object-cover transition-all duration-700 ${
+                            showCount
+                              ? "brightness-[0.35]"
+                              : "group-hover:scale-[1.05] group-hover:brightness-[0.88]"
+                          }`}
+                        />
+                        {showCount ? (
+                          <div className="absolute inset-0 flex items-center justify-center">
+                            <span className="font-display text-white text-2xl sm:text-3xl font-light tracking-tight">
+                              +{remaining}
+                            </span>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors duration-500" />
+                            <div className="absolute top-2 right-2.5 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                              <span className="text-[10px] tracking-[0.22em] text-white/55">
+                                {String(i + 4).padStart(2, "0")}
+                              </span>
+                            </div>
+                          </>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </section>
 
       {/* ── SIGUIENTE PROYECTO ────────────────────────────────── */}
       {nextProject && (

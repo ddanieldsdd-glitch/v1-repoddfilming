@@ -189,6 +189,16 @@ export function splitProjectCredits(project, lang = "es") {
   return main.length ? { main, more } : { main: more, more: [] };
 }
 
+/**
+ * Créditos que se ven de entrada en el móvil: dirección y producción (o la productora
+ * si no hay productor). Si el proyecto no tiene ninguno, los dos primeros.
+ */
+export function getMobileCredits(groups) {
+  const byRole = (role) => groups.find((g) => g.role === role);
+  const key = [byRole("director"), byRole("producer") || byRole("production_company")].filter(Boolean);
+  return key.length ? key : groups.slice(0, 2);
+}
+
 function groupCredits(project, lang) {
   const own = (Array.isArray(project?.credits) ? project.credits : []).filter((c) => clean(c?.name));
   // Dirección y productora vienen de «Básico» salvo que los créditos ya las incluyan.
@@ -207,7 +217,7 @@ function groupCredits(project, lang) {
     if (existing) {
       existing.names.push(clean(credit.name));
       existing.folded = existing.folded && isCreditFolded(credit);
-    } else groups.push({ label, names: [clean(credit.name)], folded: isCreditFolded(credit) });
+    } else groups.push({ label, role: credit.role, names: [clean(credit.name)], folded: isCreditFolded(credit) });
   });
   return groups;
 }
