@@ -1,4 +1,4 @@
-import { getProjectCredits, splitProjectCredits, getTechnicalNotes, parseEmulsion, emulsionsForGauge, detectBrand, withEssentialCredits, getBrandLogos, getProjectBrands } from "./projectSheet";
+import { getProjectCredits, splitProjectCredits, getMobileCredits, getTechnicalNotes, parseEmulsion, emulsionsForGauge, detectBrand, withEssentialCredits, getBrandLogos, getProjectBrands } from "./projectSheet";
 
 describe("getProjectCredits", () => {
   it("starts with director and company from the basic fields and groups shared roles", () => {
@@ -133,5 +133,22 @@ describe("splitProjectCredits", () => {
   });
   it("shows everything when nothing would be left in view", () => {
     expect(labels({ credits: [{ role: "gaffer", name: "D" }] })).toEqual([["Jefe de eléctricos"], []]);
+  });
+});
+
+describe("getMobileCredits", () => {
+  const labels = (p) => {
+    const { main, more } = splitProjectCredits(p, "es");
+    return getMobileCredits([...main, ...more]).map((g) => g.label);
+  };
+
+  it("deja dirección y producción", () => {
+    const credits = [{ role: "dop", name: "C" }, { role: "producer", name: "D" }];
+    expect(labels({ director: "A", production_company: "B", credits })).toEqual(["Dirección", "Producción"]);
+  });
+
+  it("usa la productora si no hay productor, y los dos primeros si no hay ninguno", () => {
+    expect(labels({ director: "A", production_company: "B" })).toEqual(["Dirección", "Productora"]);
+    expect(labels({ credits: [{ role: "dop", name: "C" }, { role: "editor", name: "D" }, { role: "sound", name: "E" }] })).toHaveLength(2);
   });
 });
