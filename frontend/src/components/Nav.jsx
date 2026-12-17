@@ -1,5 +1,5 @@
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useContent, useLang } from "../lib/useContent";
 import { T, tr } from "../lib/i18n";
 import { LogoMark } from "./LogoMark";
@@ -11,6 +11,7 @@ export const Nav = () => {
   const location = useLocation();
 
   const [overHero, setOverHero] = useState(true);
+  const navRef = useRef(null);
   const [open, setOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
@@ -30,6 +31,14 @@ export const Nav = () => {
         location.pathname === "/showreel" ||
         location.pathname.startsWith("/project/");
       const homeHero = location.pathname === "/" && document.getElementById("showreel");
+      // Proyecto: el vídeo es más bajo que la pantalla (sobre todo en móvil). En cuanto
+      // la cabecera lo deja atrás, se oscurece para no quedar encima del texto.
+      const projectHero = location.pathname.startsWith("/project/") && document.querySelector("[data-hero]");
+      if (projectHero) {
+        const navHeight = navRef.current?.offsetHeight || 64;
+        setOverHero(y + navHeight < projectHero.getBoundingClientRect().bottom + y);
+        return;
+      }
       const heroBoundary = homeHero
         ? homeHero.offsetTop + homeHero.offsetHeight
         : window.innerHeight;
@@ -70,6 +79,7 @@ export const Nav = () => {
 
   return (
     <header
+      ref={navRef}
       data-testid="site-nav"
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ${
         isHidden
