@@ -52,7 +52,7 @@ export const ProjectLinksField = ({ items = [], onChange, errors = {}, projectSl
   return (
     <div className="space-y-3" data-testid="admin-project-links">
       <p className={hintCls}>
-        Artículos de revistas, selecciones en festivales, entrevistas… Se muestran en la ficha como botones con una miniatura de la web. «Sacar imagen de la web» toma la imagen de vista previa de esa página; si no tiene, sube una a mano.
+        Artículos de revistas, selecciones en festivales, entrevistas… Se muestran en la ficha como botones con una miniatura de la web. «Sacar imagen de la web» toma la imagen de vista previa de esa página; si no tiene, sube una a mano. Las noticias de «Sobre mí» vinculadas a este proyecto también salen en la ficha, sin repetirse.
       </p>
 
       <Sortable

@@ -48,6 +48,7 @@ export const VideoPlayer = ({
   const containerRef = useRef(null);
   const playerRef = useRef(null);
   const ytPlayerRef = useRef(null);
+  const ytCoveredUntilRef = useRef(0);
   const playingRef = useRef(playing);
   const [ready, setReady] = useState(false);
   const [painted, setPainted] = useState(false);
@@ -215,16 +216,38 @@ export const VideoPlayer = ({
     setPainted(false);
 
     let cancelled = false;
-    const safetyTimer = setTimeout(handleReady, 2000);
+    // La API sustituye por un iframe el nodo que recibe: se le da uno propio, fuera de React.
+    const mount = document.createElement("div");
+    containerRef.current.replaceChildren(mount);
+    const host = containerRef.current;
+    let chromeTimer = 0;
+    let seekTimer = 0;
+    ytCoveredUntilRef.current = 0;
+    // Bucle propio: antes de acabar se tapa con la foto, vuelve al principio y se
+    // descubre otra vez cuando los botones de YouTube ya no están.
+    const loopTimer = setInterval(() => {
+      const player = ytPlayerRef.current;
+      const end = player?.getDuration?.() || 0;
+      if (end < 8 || player.getCurrentTime() < end - 2 || Date.now() < ytCoveredUntilRef.current) return;
+      ytCoveredUntilRef.current = Date.now() + 600 + YT_CHROME_MS;
+      onPauseRef.current?.();
+      seekTimer = setTimeout(() => player.seekTo(0, true), 600);
+    }, 300);
+    const hideCaptions = (player) => {
+      try {
+        player.unloadModule?.("captions");
+        player.setOption?.("captions", "track", {});
+      } catch {}
+    };
 
     loadYouTubeApi()
       .then((YT) => {
-        if (cancelled || !containerRef.current) return;
+        if (cancelled) return;
 
         const shouldMute = background || muted || getGlobalMuted();
         const shouldLoop = loop || background;
 
-        const ytPlayer = new YT.Player(containerRef.current, {
+        const ytPlayer = new YT.Player(mount, {
           videoId: ytId,
           playerVars: {
             autoplay: 0,
@@ -238,8 +261,7 @@ export const VideoPlayer = ({
             fs: 0,
             disablekb: 1,
             iv_load_policy: 3,
-            cc_load_policy: 0,
-            autohide: 1,
+            origin: window.location.origin,
           },
           events: {
             onReady: (event) => {
@@ -249,25 +271,34 @@ export const VideoPlayer = ({
               playerRef.current = adapter;
               ytPlayerRef.current = event.target;
               registerPlayer(playerKey, adapter, { forceMuted: background || muted });
-              onRef?.(adapter, containerRef.current);
+              onRef?.(adapter, host);
 
               handleReady();
 
-              if (playing === true) {
+              if (playingRef.current === true) {
                 event.target.playVideo();
               }
             },
             onStateChange: (event) => {
               if (event.data === YT.PlayerState.PLAYING) {
-                onPlayRef.current?.();
+                hideCaptions(event.target);
+                if (playingRef.current === false) {
+                  event.target.pauseVideo();
+                  return;
+                }
+                if (Date.now() >= ytCoveredUntilRef.current) onPlayRef.current?.();
+                // Al arrancar, YouTube enseña sus botones unos segundos: se descubre después.
                 if (!paintedRef.current) {
                   paintedRef.current = true;
-                  setPainted(true);
-                  onFirstFrameRef.current?.();
+                  chromeTimer = setTimeout(() => {
+                    setPainted(true);
+                    onFirstFrameRef.current?.();
+                  }, YT_CHROME_MS);
                 }
               }
               if (event.data === YT.PlayerState.PAUSED) onPauseRef.current?.();
             },
+            onApiChange: (event) => hideCaptions(event.target),
             onError: () => {
               onError?.();
               handleReady();
@@ -283,12 +314,15 @@ export const VideoPlayer = ({
 
     return () => {
       cancelled = true;
-      clearTimeout(safetyTimer);
+      clearTimeout(chromeTimer);
+      clearInterval(loopTimer);
+      clearTimeout(seekTimer);
       onRef?.(null, null);
       playerRef.current = null;
       try {
         ytPlayerRef.current?.destroy?.();
       } catch {}
+      host.replaceChildren();
       ytPlayerRef.current = null;
       pausePlayer(playerKey);
       unregisterPlayer(playerKey);
@@ -314,7 +348,7 @@ export const VideoPlayer = ({
         try {
           await resumePlayer(playerKey, timer ? Infinity : 0);
           const paused = player.getPaused ? await player.getPaused() : false;
-          if (!cancelled && !paused) onPlayRef.current?.();
+          if (!cancelled && !paused && Date.now() >= ytCoveredUntilRef.current) onPlayRef.current?.();
         } catch {
           /* siguiente intento */
         } finally {
@@ -406,10 +440,15 @@ export const VideoPlayer = ({
     });
   }, [shouldCover, previewVideoRatio, containerRatio, crop, coverAmount, pictureRatio]);
 
+  // La capa negra tapa la carga. En un reproductor con controles se quita en cuanto está listo:
+  // el iframe directo de YouTube nunca avisa del primer fotograma, y si el navegador bloquea
+  // el autoplay hay que poder ver el botón de play.
+  const uncovered = painted || (ready && interactive && !background);
+
   return (
     <div
       ref={wrapperRef}
-      className={`relative w-full h-full bg-black ${shouldCover ? "video-bg-cover" : ""} ${className} ${interactive ? "" : "pointer-events-none"}`}
+      className={`relative w-full h-full bg-black ${shouldCover ? "video-bg-cover" : ""} ${useYtApi ? "video-bg-yt" : ""} ${className} ${interactive ? "" : "pointer-events-none"}`}
       data-testid={testId}
       style={coverStyle}
     >
@@ -440,13 +479,15 @@ export const VideoPlayer = ({
         />
       )}
       <div
-        className={`pointer-events-none absolute inset-0 z-[2] bg-black transition-opacity duration-500 ${painted ? "opacity-0" : "opacity-100"}`}
+        className={`pointer-events-none absolute inset-0 z-[2] bg-black transition-opacity duration-500 ${uncovered ? "opacity-0" : "opacity-100"}`}
       />
     </div>
   );
 };
 
 /* — Helpers — */
+
+const YT_CHROME_MS = 3800;
 
 let ytApiPromise = null;
 
@@ -472,6 +513,8 @@ const loadYouTubeApi = () => {
 };
 
 const createYoutubeAdapter = (player) => ({
+  /** Sigue en marcha tapado: cada arranque volvería a enseñar los botones de YouTube. */
+  keepAlive: true,
   play: () =>
     new Promise((resolve, reject) => {
       try {
@@ -496,6 +539,8 @@ const createYoutubeAdapter = (player) => ({
       } catch {}
       resolve();
     }),
+  getCurrentTime: async () => player.getCurrentTime(),
+  setCurrentTime: async (seconds) => player.seekTo(seconds, true),
   getPaused: () =>
     new Promise((resolve) => {
       try {

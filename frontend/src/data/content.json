@@ -17,6 +17,10 @@
       "es": "Director de Fotografía entre Sevilla y Barcelona, formado en la ESCAC. Trabajo en ficción, documental, videoclip y publicidad, en digital y en 16 y 35 mm.\nBusco imágenes cercanas y honestas, atentas a los rostros, los silencios y la luz.",
       "en": "Cinematographer based between Seville and Barcelona, trained at ESCAC. I work across fiction, documentary, music videos and commercials, on digital and on 16 and 35mm.\nI look for intimate, honest images, attentive to faces, silences and light."
     },
+    "contact_invite": {
+      "es": "Creemos algo juntos.",
+      "en": "Let’s create something together."
+    },
     "news": [
       {
         "url": "https://www.dipujaen.es/noticias/detalles.html?t=El+corto+%E2%80%9CMuy+lejos%E2%80%9D%2C+de+%C3%81lvaro+Le%C3%B3n%2C+se+hace+con+el+primer+premio+del+XIV+Concurso+%E2%80%9CRodando+por+Ja%C3%A9n%E2%80%9D+de+Diputaci%C3%B3n&uid=29482191-b8cf-11f1-a62b-005056b0675f",
@@ -24,6 +28,7 @@
           "es": "«Muy Lejos», de Álvaro León, gana el primer premio del XIV Concurso «Rodando por Jaén»",
           "en": "“Muy Lejos”, by Álvaro León, wins first prize at the 14th “Rodando por Jaén” competition"
         },
+        "project_slug": "muylejos",
         "source": "Diputación de Jaén",
         "kind": "award",
         "year": "2026",
@@ -35,6 +40,7 @@
           "es": "«Origami», mejor cortometraje breve de los Premios Fugaz 2025",
           "en": "“Origami”, best micro-short at the 2025 Fugaz Awards"
         },
+        "project_slug": "origami",
         "source": "Premios Fugaz",
         "kind": "award",
         "year": "2025",
@@ -46,6 +52,7 @@
           "es": "«Origami», en la 73ª edición del Festival de San Sebastián",
           "en": "“Origami” at the 73rd San Sebastián Film Festival"
         },
+        "project_slug": "origami",
         "source": "Festival de San Sebastián",
         "kind": "festival",
         "year": "2025",

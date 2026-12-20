@@ -161,6 +161,12 @@ a:focus-visible {
   border: 0 !important;
 }
 
+/* YouTube pinta el título y su logo en los bordes del reproductor: con 80px de más
+   arriba y abajo, quedan fuera del marco y la imagen no cambia de tamaño. */
+.video-bg-cover.video-bg-yt iframe {
+  height: calc(100% * var(--vf-cover-h, 1) + 160px) !important;
+}
+
 @media (max-width: 767px) {
   .apple-tv-card:active .aspect-video {
     transform: scale(0.985);

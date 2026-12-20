@@ -48,7 +48,6 @@ export const T = {
       es: "Para nuevos proyectos, colaboraciones o referencias técnicas.",
       en: "For new projects, collaborations or technical references.",
     },
-    invite: { es: "Creemos algo juntos.", en: "Let’s create something together." },
     email: { es: "Correo", en: "Email" },
     phone: { es: "Teléfono", en: "Phone" },
     follow: { es: "Encuéntrame en", en: "Find me on" },

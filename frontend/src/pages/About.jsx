@@ -83,7 +83,7 @@ export default function About() {
           </div>
         </section>
 
-        <NewsList site={content.site} lang={lang} />
+        <NewsList site={content.site} projects={content.projects} lang={lang} />
       </div>
     </>
   );

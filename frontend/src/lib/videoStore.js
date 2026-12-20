@@ -89,7 +89,7 @@ export const muteAll = () => {
 /** Pauses all players except the one with the given key. */
 export const pauseAllExcept = (exceptKey) => {
   PLAYERS.forEach((player, key) => {
-    if (key === exceptKey || key === HOME_SHOWREEL_KEY) return;
+    if (key === exceptKey || key === HOME_SHOWREEL_KEY || player.keepAlive) return;
     try {
       player.pause().catch(() => {});
     } catch {}
