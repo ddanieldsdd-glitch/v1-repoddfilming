@@ -4,7 +4,7 @@ import { ArrowUpRight } from "lucide-react";
 import { ImageUrlField } from "./fields/ImageUrlField";
 import { Field } from "./fields/Field";
 import { I18nField, ValidatedField, inputCls, textareaCls } from "./ValidatedField";
-import { AdminGroup, AdminSection, AdminTabPanel, AdminTabs } from "./AdminSection";
+import { AdminGroup, AdminSection, AdminSubTabs, AdminTabPanel, AdminTabs } from "./AdminSection";
 import { adminButtonCls } from "./AdminButton";
 import { AboutGalleryField } from "./fields/AboutGalleryField";
 import { CollaboratorsField } from "./fields/CollaboratorsField";
@@ -15,7 +15,7 @@ import { BrandLogosField } from "./fields/BrandLogosField";
 import { LimitField, LINE_OPTIONS } from "./fields/LimitField";
 import { StyleCards } from "./fields/StyleCards";
 import { INTRO_STYLES, getIntroStyle } from "../../lib/intro";
-import { NEWS_MAX_DEFAULT, NEWS_STYLES, getNewsStyle, toLimit } from "../../lib/news";
+import { NEWS_MAX_DEFAULT, NEWS_STYLES, getNewsStyle, isImageNews, toLimit } from "../../lib/news";
 import { getContactPhotos } from "../../lib/contactStill";
 import { getAboutGalleryItems } from "../../lib/aboutGallery";
 import { SaveStatus } from "./SaveStatus";
@@ -30,6 +30,13 @@ const TABS = [
   { id: "companies", label: "Productoras", page: "/" },
   { id: "logos", label: "Enlaces y logos", page: "/work" },
   { id: "seo", label: "Buscadores", page: "/" },
+];
+/** Apartados de «Sobre mí», en el orden en que salen en la web. */
+const ABOUT_TABS = [
+  { id: "text", label: "Texto" },
+  { id: "photos", label: "Fotos" },
+  { id: "news", label: "Noticias" },
+  { id: "news-style", label: "Formato de News" },
 ];
 const tabOfError = (key) => (key.startsWith("news") ? "about" : key.startsWith("collaborators") ? "companies" : key.startsWith("brand_logos") ? "logos" : "contact");
 const SOCIAL = { instagram: "Instagram", vimeo: "Vimeo", linkedin: "LinkedIn", imdb: "IMDb" };
@@ -54,6 +61,10 @@ export const SiteSection = () => {
   const [params, setParams] = useSearchParams();
   const tab = TABS.find((t) => t.id === params.get("tab")) || TABS[0];
   const alerts = new Set(Object.keys(errors).map(tabOfError));
+  const part = (ABOUT_TABS.find((t) => t.id === params.get("part")) || ABOUT_TABS[0]).id;
+  const aboutPhotos = getAboutGalleryItems(draft.site);
+  const news = draft.site.news || [];
+  const partCounts = { photos: aboutPhotos.length, news: news.length };
   const contactPhotos = getContactPhotos(draft.site);
 
   return (
@@ -91,31 +102,48 @@ export const SiteSection = () => {
       </AdminTabPanel>
 
       <AdminTabPanel id="about" active={tab.id}>
-        <AdminGroup title="Texto">
-          <I18nField multiline label="Sobre ti" es={draft.site.about_short?.es} en={draft.site.about_short?.en} onChangeEs={(v) => updI18n("about_short", "es", v)} onChangeEn={(v) => updI18n("about_short", "en", v)} />
-          <LimitField testId="admin-about-lines" label="Cuánto texto se ve" value={toLimit(draft.site.about_lines)} options={LINE_OPTIONS} onChange={(about_lines) => updSite({ about_lines })} />
-        </AdminGroup>
-        <AdminGroup title="Tus fotos">
-          <AboutGalleryField
-            items={getAboutGalleryItems(draft.site)}
-            projects={content.projects || []}
-            onChange={(next) =>
-              // about_image = primera foto, para que la foto única antigua siga en sincronía.
-              updSite({ about_gallery: next, about_image: next.find((g) => g.url)?.url || "" })
-            }
-          />
-        </AdminGroup>
-        <AdminGroup title="News">
-          <StyleCards testId="admin-news-style" label="Formato de News" options={NEWS_STYLES} value={getNewsStyle(draft.site.news_style)} onChange={(news_style) => updSite({ news_style })} />
-          <LimitField testId="admin-news-max" label="Cuántas noticias se ven" value={toLimit(draft.site.news_max, NEWS_MAX_DEFAULT)} options={[[0, "Todas"], ...[1, 2, 3, 4, 5, 6, 8, 10].map((n) => [n, `${n} y «Ver más»`])]} onChange={(news_max) => updSite({ news_max })} />
-          <LimitField testId="admin-news-lines" label="Cuánto texto se ve en cada una" value={toLimit(draft.site.news_lines)} options={LINE_OPTIONS} onChange={(news_lines) => updSite({ news_lines })} />
-          <NewsField items={draft.site.news || []} onChange={(news) => updSite({ news })} errors={errors} />
-        </AdminGroup>
+        <AdminSubTabs
+          label="Apartados de Sobre mí"
+          active={part}
+          onChange={(id) => { setParams({ tab: "about", part: id }, { replace: true }); window.scrollTo({ top: 0, behavior: "instant" }); }}
+          tabs={ABOUT_TABS.map((t) => ({ ...t, count: partCounts[t.id], alert: t.id === "news" && alerts.has("about") }))}
+        />
+        <AdminTabPanel id="text" active={part}>
+          <AdminGroup>
+            <I18nField multiline label="Sobre ti" es={draft.site.about_short?.es} en={draft.site.about_short?.en} onChangeEs={(v) => updI18n("about_short", "es", v)} onChangeEn={(v) => updI18n("about_short", "en", v)} />
+            <LimitField testId="admin-about-lines" label="Cuánto texto se ve" value={toLimit(draft.site.about_lines)} options={LINE_OPTIONS} onChange={(about_lines) => updSite({ about_lines })} />
+          </AdminGroup>
+        </AdminTabPanel>
+        <AdminTabPanel id="photos" active={part}>
+          <AdminGroup>
+            <AboutGalleryField
+              items={aboutPhotos}
+              projects={content.projects || []}
+              onChange={(next) =>
+                // about_image = primera foto, para que la foto única antigua siga en sincronía.
+                updSite({ about_gallery: next, about_image: next.find((g) => g.url)?.url || "" })
+              }
+            />
+          </AdminGroup>
+        </AdminTabPanel>
+        <AdminTabPanel id="news" active={part}>
+          <AdminGroup>
+            <NewsField items={news} projects={content.projects || []} onChange={(next) => updSite({ news: next })} errors={errors} />
+          </AdminGroup>
+        </AdminTabPanel>
+        <AdminTabPanel id="news-style" active={part}>
+          <AdminGroup>
+            <StyleCards testId="admin-news-style" label="Formato de News" options={NEWS_STYLES} value={getNewsStyle(draft.site.news_style)} onChange={(news_style) => updSite({ news_style })} />
+            <LimitField testId="admin-news-max" label="Cuántas noticias se ven" value={toLimit(draft.site.news_max, NEWS_MAX_DEFAULT)} options={[[0, "Todas"], ...[1, 2, 3, 4, 5, 6, 8, 10].map((n) => [n, `${n} y «Ver más»`])]} onChange={(news_max) => updSite({ news_max })} />
+            {!isImageNews(draft.site.news_style) && <LimitField testId="admin-news-lines" label="Cuánto texto se ve en cada una" value={toLimit(draft.site.news_lines)} options={LINE_OPTIONS} onChange={(news_lines) => updSite({ news_lines })} />}
+          </AdminGroup>
+        </AdminTabPanel>
       </AdminTabPanel>
 
       <AdminTabPanel id="contact" active={tab.id}>
-        <AdminGroup title="Frase y fotos">
+        <AdminGroup title="Textos y fotos">
           <I18nField label="Cita" es={draft.site.tagline?.es} en={draft.site.tagline?.en} onChangeEs={(v) => updI18n("tagline", "es", v)} onChangeEn={(v) => updI18n("tagline", "en", v)} />
+          <I18nField label="Texto sobre el email" es={draft.site.contact_invite?.es} en={draft.site.contact_invite?.en} onChangeEs={(v) => updI18n("contact_invite", "es", v)} onChangeEn={(v) => updI18n("contact_invite", "en", v)} />
           <StillPickerField
             hint={`Panorámicas: se recortan por arriba y por abajo. Con varias, cada visita abre con la siguiente.${contactPhotos.length ? "" : " Ahora no hay ninguna: la web usa la foto de Portada del primer proyecto."}`}
             urls={contactPhotos}

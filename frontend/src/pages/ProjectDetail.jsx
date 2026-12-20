@@ -373,7 +373,7 @@ export default function ProjectDetail() {
     project.stills?.[0] ||
     getVimeoPosterUrl(heroVideoUrl);
   const hasRecognitions = detailRecognitions.length > 0;
-  const projectLinks = getProjectLinks(project);
+  const projectLinks = getProjectLinks(project, content.site);
   const credits = splitProjectCredits(project, lang);
   const technical = getTechnicalNotes(project, lang);
   const hasSheet = credits.main.length > 0 || technical.rows.length > 0;

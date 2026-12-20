@@ -1,11 +1,16 @@
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { Images } from "lucide-react";
 import { toast } from "sonner";
-import { NEWS_KINDS, emptyNews } from "../../../lib/news";
+import { optimizeCloudinaryUrl } from "../../../lib/cloudinary";
+import { NEWS_KINDS, emptyNews, newsFromProjectLink } from "../../../lib/news";
+import { linkHost, linkTypeLabel, sameLinkKey } from "../../../lib/projectLinks";
+import { AdminDialog } from "../AdminDialog";
 import { Sortable, moveItem } from "../Sortable";
 import { btnCls, hintCls, inputCls, textareaCls } from "../styles";
 import { Field } from "./Field";
 import { ImageUrlField } from "./ImageUrlField";
-import { RemoveButton } from "./RemoveButton";
+import { ProjectPhotosDialog } from "./ProjectPhotosDialog";
+import { FoldRow, useOpenRow } from "./FoldRow";
 
 async function fetchArticle(url) {
   const res = await fetch("/api/link-preview", {
@@ -20,9 +25,24 @@ async function fetchArticle(url) {
 }
 
 /** Novedades de Dani o sus proyectos. Si hay enlace, rellena lo demás. */
-export const NewsField = ({ items = [], onChange, errors = {} }) => {
+export const NewsField = ({ items = [], projects = [], onChange, errors = {} }) => {
   const list = Array.isArray(items) ? items : [];
   const [loading, setLoading] = useState(null);
+  const { open, setOpen, toggle, onMoved, onRemoved } = useOpenRow();
+  const [importing, setImporting] = useState(false);
+  const [photoFor, setPhotoFor] = useState(null); // noticia para la que se elige foto
+  const closeImport = useCallback(() => setImporting(false), []);
+  const closePhotos = useCallback(() => setPhotoFor(null), []);
+  const published = projects.filter((p) => p.published !== false);
+  const withLinks = published
+    .map((p) => ({ project: p, links: (p.links || []).filter((l) => l?.label && /^https?:\/\//i.test(l.url || "")) }))
+    .filter((g) => g.links.length);
+  const indexOfLink = (url) => list.findIndex((n) => n.url && sameLinkKey(n.url) === sameLinkKey(url));
+  const toggleLink = (project, link) => {
+    const at = indexOfLink(link.url);
+    setOpen(null);
+    onChange(at >= 0 ? list.filter((_, i) => i !== at) : [newsFromProjectLink(project, link), ...list]);
+  };
   // La consulta tarda: al volver se aplica sobre la lista de ese momento.
   const latest = useRef({ list, onChange });
   latest.current = { list, onChange };
@@ -63,20 +83,37 @@ export const NewsField = ({ items = [], onChange, errors = {} }) => {
   return (
     <div className="space-y-3 md:col-span-2" data-testid="admin-news">
       <p className={hintCls}>
-        Premios, estrenos, rodajes, artículos… Salen debajo de tu texto, en este orden. Solo hace falta el titular; el enlace, el texto y la foto son opcionales.
+        Salen debajo de tu texto, en este orden. Pulsa una para editarla; solo hace falta el titular.
       </p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" data-testid="admin-add-news" className={btnCls} onClick={() => { setOpen(0); onChange([emptyNews(), ...list]); }}>
+          + Añadir noticia
+        </button>
+        <button type="button" data-testid="admin-import-news" className={btnCls} onClick={() => setImporting(true)}>
+          Traer de los proyectos
+        </button>
+      </div>
       <Sortable
         items={list}
-        onMove={(from, to) => onChange(moveItem(list, from, to))}
-        className="space-y-4"
-        itemClassName="rounded-lg border border-white/10 bg-[#0a0a0a] p-4"
+        onMove={(from, to) => { onMoved(from, to); onChange(moveItem(list, from, to)); }}
+        className="space-y-2"
+        itemClassName="rounded-lg border border-white/10 bg-[#0a0a0a] p-3"
         renderItem={(item, i, handle) => (
-          <div className="space-y-4">
-            <div className="flex items-center gap-2">
-              {handle}
-              <span className="min-w-0 truncate text-[14px] text-white">{item.title?.es || "Noticia nueva"}</span>
-              <RemoveButton label="Quitar noticia" className="ml-auto" onClick={() => onChange(list.filter((_, idx) => idx !== i))} />
-            </div>
+          <FoldRow
+            handle={handle}
+            thumb={
+              <span className="block aspect-video w-20 shrink-0 overflow-hidden rounded bg-neutral-900">
+                {item.image && <img src={optimizeCloudinaryUrl(item.image, { width: 300 })} alt="" className="h-full w-full object-cover" />}
+              </span>
+            }
+            title={item.title?.es || "Noticia nueva"}
+            detail={[NEWS_KINDS.find((k) => k.id === item.kind)?.es, item.source, item.year, projects.find((p) => p.slug === item.project_slug)?.title].filter(Boolean).join(" · ")}
+            alert={errors[`news.${i}.title`] || errors[`news.${i}.url`] ? "Falta algo por corregir" : ""}
+            open={open === i}
+            onToggle={() => toggle(i)}
+            removeLabel="Quitar noticia"
+            onRemove={() => { onRemoved(i); onChange(list.filter((_, idx) => idx !== i)); }}
+          >
             <div>
               <Field label="Enlace (opcional)" as="div">
                 <div className="flex flex-col gap-2 sm:flex-row">
@@ -118,13 +155,72 @@ export const NewsField = ({ items = [], onChange, errors = {} }) => {
                 </Field>
               </div>
             </div>
-            <ImageUrlField label="Foto" value={item.image || ""} onChange={(image) => set(i, { image })} assetType="site" />
-          </div>
+            <div>
+              <Field label="Proyecto">
+                <select data-testid="admin-news-project" className={inputCls} value={item.project_slug || ""} onChange={(e) => set(i, { project_slug: e.target.value })}>
+                  <option value="">— Ninguno —</option>
+                  {projects.map((p) => <option key={p.id || p.slug} value={p.slug}>{p.title}</option>)}
+                </select>
+              </Field>
+              {item.project_slug && (
+                <p className="mt-1 text-[13px] text-neutral-500">
+                  {item.url ? "Sale también en la ficha del proyecto, junto a sus enlaces." : "Para salir también en la ficha del proyecto necesita un enlace. Sin él, la noticia lleva a esa ficha."}
+                </p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <ImageUrlField label="Foto" value={item.image || ""} onChange={(image) => set(i, { image })} assetType="site" />
+              <button type="button" className={btnCls} onClick={() => setPhotoFor(i)}>
+                <Images className="h-4 w-4" aria-hidden="true" />
+                Elegir de los proyectos
+              </button>
+            </div>
+          </FoldRow>
         )}
       />
-      <button type="button" data-testid="admin-add-news" className={btnCls} onClick={() => onChange([emptyNews(), ...list])}>
-        + Añadir noticia
-      </button>
+      <ProjectPhotosDialog
+        open={photoFor !== null}
+        onClose={closePhotos}
+        title="Elegir foto"
+        projects={projects}
+        first={list[photoFor]?.project_slug}
+        selected={list[photoFor]?.image ? [list[photoFor].image] : []}
+        onPick={(image) => { set(photoFor, { image }); closePhotos(); }}
+      />
+      <AdminDialog open={importing} wide title="Noticias de tus proyectos" description="Los enlaces que ya tienen las fichas. Al elegir uno se añade a News; luego puedes cambiarle el titular." cancelLabel="Hecho" onCancel={closeImport} testId="admin-news-import">
+        <div className="max-h-[56vh] space-y-6 overflow-y-auto pr-1">
+          {withLinks.map(({ project, links }) => (
+            <section key={project.id || project.slug}>
+              <h4 className="mb-2 text-[13px] text-neutral-300">{project.title}</h4>
+              <ul className="space-y-2">
+                {links.map((link) => {
+                  const added = indexOfLink(link.url) >= 0;
+                  return (
+                    <li key={link.url}>
+                      <button
+                        type="button"
+                        aria-pressed={added}
+                        onClick={() => toggleLink(project, link)}
+                        className={`flex w-full items-center gap-4 rounded-md border p-2 text-left transition-colors ${added ? "border-white" : "border-white/10 hover:border-white/40"}`}
+                      >
+                        <span className="aspect-video w-24 shrink-0 overflow-hidden rounded bg-neutral-900">
+                          {link.image && <img src={optimizeCloudinaryUrl(link.image, { width: 300 })} alt="" loading="lazy" className="h-full w-full object-cover" />}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[14px] text-white">{link.label}</span>
+                          <span className="block truncate text-[13px] text-neutral-500">{linkTypeLabel(link.type)} · {linkHost(link.url)}</span>
+                        </span>
+                        <span className={`shrink-0 pr-2 text-[13px] ${added ? "text-white" : "text-neutral-400"}`}>{added ? "Añadida ✓" : "Añadir"}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+          {!withLinks.length && <p className="text-[14px] text-neutral-400">Ningún proyecto tiene enlaces todavía.</p>}
+        </div>
+      </AdminDialog>
     </div>
   );
 };

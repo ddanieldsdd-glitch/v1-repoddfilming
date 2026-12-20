@@ -42,6 +42,7 @@ export default function Contact() {
   }, [visit]);
   const { tagline, location, social, showreel_url: showreel } = content.site;
   const opening = getContactStill(content.site, content.projects || [], visit);
+  const invite = String(tr(content.site.contact_invite, lang) || "").trim();
   const { quote, author } = splitTagline(tr(tagline, lang));
   const links = [
     ["instagram", "Instagram"],
@@ -78,7 +79,7 @@ export default function Contact() {
         )}
 
         <div className="flex shrink-0 flex-col gap-4 text-[15px] text-neutral-400">
-          <p className="text-neutral-200">{tr(T.contact.invite, lang)}</p>
+          {invite && <p className="max-w-[34ch] whitespace-pre-line text-neutral-200">{invite}</p>}
           <a
             href={`mailto:${social.email}`}
             data-testid="contact-email-link"

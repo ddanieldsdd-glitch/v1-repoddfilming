@@ -18,8 +18,8 @@ import { getVimeoPosterUrl } from "../lib/vimeo";
 const isVideoUrl = (url) =>
   /vimeo\.com|youtube\.com|youtu\.be/.test(String(url || ""));
 
-const isYoutubeUrl = (url) =>
-  /youtube\.com|youtu\.be/.test(String(url || ""));
+/** YouTube arranca ya al acercarse, tapado por la foto, para no enseñar sus botones al descubrirlo. */
+const isYoutubeUrl = (url) => /youtube\.com|youtu\.be/.test(String(url || ""));
 
 export const ProjectCard = ({
   project,
@@ -56,13 +56,9 @@ export const ProjectCard = ({
 
   const previewKey = `card-preview-${project.slug}`;
 
-  const rawPreviewUrl =
+  const previewUrl =
     project.preview_url ||
     (isVideoUrl(project.cover) ? project.cover : null);
-
-  // YouTube no se previsualiza en tarjetas (embed inestable); solo imagen estática
-  const previewUrl =
-    rawPreviewUrl && !isYoutubeUrl(rawPreviewUrl) ? rawPreviewUrl : null;
 
   const coverIsImage  = project.cover && !isVideoUrl(project.cover);
   const stillUrl      = imageOverride || (coverIsImage ? project.cover : project.poster);
@@ -254,7 +250,7 @@ export const ProjectCard = ({
             playerKey={previewKey}
             background
             muted
-            playing={shouldPlay}
+            playing={shouldPlay || isYoutubeUrl(previewUrl)}
             loop
             cover
             crop={previewCrop}

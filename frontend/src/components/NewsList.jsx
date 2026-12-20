@@ -1,10 +1,13 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { optimizeCloudinaryUrl } from "../lib/cloudinary";
-import { NEWS_MAX_DEFAULT, getNews, getNewsStyle, toLimit } from "../lib/news";
+import { NEWS_MAX_DEFAULT, getNews, getNewsStyle, isImageNews, toLimit } from "../lib/news";
 import { T, tr } from "../lib/i18n";
 import { ExpandableText } from "./ExpandableText";
 
-const external = (href) => ({ href, target: "_blank", rel: "noopener noreferrer" });
+/** Al artículo en otra pestaña o, si es de la propia web, a la ficha del proyecto. */
+const NewsLink = ({ href, ...props }) =>
+  href.startsWith("/") ? <Link to={href} {...props} /> : <a href={href} target="_blank" rel="noopener noreferrer" {...props} />;
 
 const Photo = ({ item, ratio = "aspect-[16/9]" }) => {
   if (!item.image) return null;
@@ -19,16 +22,16 @@ const Photo = ({ item, ratio = "aspect-[16/9]" }) => {
       />
     </div>
   );
-  return item.href ? <a {...external(item.href)} tabIndex={-1} aria-hidden="true" className="block">{frame}</a> : frame;
+  return item.href ? <NewsLink href={item.href} tabIndex={-1} aria-hidden="true" className="block">{frame}</NewsLink> : frame;
 };
 
 const Title = ({ item, className }) => (
   <h3 className={`text-pretty font-display font-light leading-[1.22] tracking-[-0.025em] text-neutral-200 transition-colors duration-300 group-hover:text-white ${className}`}>
     {item.href ? (
-      <a {...external(item.href)} className="outline-none focus-visible:underline focus-visible:underline-offset-4">
+      <NewsLink href={item.href} className="outline-none focus-visible:underline focus-visible:underline-offset-4">
         {item.title}
-        <span aria-hidden="true" className="whitespace-nowrap text-[0.7em] text-neutral-600 transition-colors duration-300 group-hover:text-white">&nbsp;↗</span>
-      </a>
+        <span aria-hidden="true" className="whitespace-nowrap text-[0.7em] text-neutral-600 transition-colors duration-300 group-hover:text-white">&nbsp;{item.href.startsWith("/") ? "→" : "↗"}</span>
+      </NewsLink>
     ) : item.title}
   </h3>
 );
@@ -105,14 +108,60 @@ const PhotoRows = ({ news, opts }) => (
   </ul>
 );
 
-const LAYOUTS = { editorial: Rows, featured: Featured, grid: Grid, photos: PhotoRows };
+/**
+ * Mosaico editorial: parejas de la misma altura, ancha + estrecha y al revés. Si son impares,
+ * la primera ocupa todo el ancho. Con `caption`, un pie de una línea; si no, solo la foto.
+ */
+const Mosaic = ({ news, caption }) => {
+  const odd = news.length % 2;
+  return (
+    <ul className={`grid grid-cols-1 gap-x-3 md:grid-cols-12 md:gap-x-4 ${caption ? "gap-y-9 md:gap-y-12" : "gap-y-3 md:gap-y-4"}`}>
+      {news.map((item, i) => {
+        const full = odd && i === 0;
+        const k = i - odd; // posición dentro de las parejas
+        const wide = k % 4 === 0 || k % 4 === 3;
+        const size = full ? "md:col-span-12" : wide ? "md:col-span-7" : "md:col-span-5";
+        const frame = (
+          <div className={`overflow-hidden bg-neutral-950 ${full ? "aspect-[3/2] md:aspect-[2.2/1]" : `aspect-[3/2] md:aspect-auto ${caption ? "md:h-[min(27vw,21rem)]" : "md:h-[min(30vw,24rem)]"}`}`}>
+            <img
+              src={optimizeCloudinaryUrl(item.image, { width: full ? 2000 : 1400, quality: "good" })}
+              alt={caption ? "" : item.title}
+              loading="lazy"
+              decoding="async"
+              className="h-full w-full object-cover object-[50%_35%] brightness-[0.88] transition-[filter,transform] duration-700 ease-out group-hover:scale-[1.015] group-hover:brightness-100 group-focus-visible:brightness-100"
+            />
+          </div>
+        );
+        const body = caption ? (
+          <figure>
+            {frame}
+            <figcaption className="mt-3 flex items-baseline justify-between gap-6 text-[13px] leading-snug">
+              <span className="text-pretty text-neutral-300 transition-colors duration-300 group-hover:text-white">{item.title}</span>
+              <span className="shrink-0 tabular-nums text-neutral-500">{item.year || item.source}</span>
+            </figcaption>
+          </figure>
+        ) : frame;
+        const cls = "group block outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-white";
+        return (
+          <li key={i} className={size}>
+            {item.href ? <NewsLink href={item.href} className={cls}>{body}</NewsLink> : <div className="group">{body}</div>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+};
+const Captioned = (props) => <Mosaic {...props} caption />;
+
+const LAYOUTS = { editorial: Rows, featured: Featured, grid: Grid, photos: PhotoRows, caption: Captioned, images: Mosaic };
 
 /** Novedades de Dani y sus proyectos, en el formato elegido en el admin. */
-export const NewsList = ({ site, lang }) => {
+export const NewsList = ({ site, projects, lang }) => {
   const [all, setAll] = useState(false);
-  const news = getNews(site, lang);
-  if (!news.length) return null;
   const style = getNewsStyle(site.news_style);
+  const imagesOnly = isImageNews(style);
+  const news = getNews(site, lang, projects).filter((item) => !imagesOnly || item.image);
+  if (!news.length) return null;
   const Layout = LAYOUTS[style];
   const editorial = style === "editorial";
   const max = toLimit(site.news_max, NEWS_MAX_DEFAULT);
@@ -124,7 +173,7 @@ export const NewsList = ({ site, lang }) => {
       data-style={style}
       className={`mx-auto mt-24 max-w-[76rem] md:mt-36 ${editorial ? "md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,3.2fr)] md:gap-12" : ""}`}
     >
-      <h2 className={editorial ? "mb-6 text-[11px] uppercase tracking-[0.22em] text-neutral-500 md:mb-0 md:pt-8" : "mb-8 font-display text-3xl font-light tracking-[-0.035em] text-white md:mb-10 md:text-4xl"}>
+      <h2 className={editorial || imagesOnly ? `mb-6 text-[11px] uppercase tracking-[0.22em] text-neutral-500 ${editorial ? "md:mb-0 md:pt-8" : ""}` : "mb-8 font-display text-3xl font-light tracking-[-0.035em] text-white md:mb-10 md:text-4xl"}>
         {tr(T.about.news, lang)}
       </h2>
       <div>

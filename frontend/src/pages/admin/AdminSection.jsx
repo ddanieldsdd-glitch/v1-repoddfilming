@@ -35,6 +35,28 @@ export const AdminTabs = ({ tabs, active, onChange }) => (
   </div>
 );
 
+/** Apartados dentro de una pestaña. */
+export const AdminSubTabs = ({ tabs, active, onChange, label }) => (
+  <div role="tablist" aria-label={label} className="flex flex-wrap gap-2" data-testid="admin-subtabs">
+    {tabs.map((tab) => (
+      <button
+        key={tab.id}
+        type="button"
+        role="tab"
+        aria-selected={active === tab.id}
+        onClick={() => onChange(tab.id)}
+        className={`rounded-full border px-4 py-1.5 text-[13px] transition-colors ${
+          active === tab.id ? "border-white bg-white text-black" : "border-white/20 text-neutral-300 hover:border-white/50"
+        }`}
+      >
+        {tab.label}
+        {tab.count > 0 && <span className="ml-1.5 opacity-60">{tab.count}</span>}
+        {tab.alert && <span className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-amber-400 align-middle" aria-label="Hay algo por corregir" />}
+      </button>
+    ))}
+  </div>
+);
+
 /** Las pestañas ocultas siguen montadas: así no se corta una subida a medias. */
 export const AdminTabPanel = ({ id, active, children }) => (
   <div role="tabpanel" hidden={active !== id} className="space-y-8">{children}</div>

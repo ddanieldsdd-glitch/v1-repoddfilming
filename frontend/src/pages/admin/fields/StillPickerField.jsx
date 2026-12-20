@@ -1,13 +1,12 @@
 import { useCallback, useRef, useState } from "react";
 import { Images, Upload } from "lucide-react";
 import { toast } from "sonner";
-import { optimizeCloudinaryUrl } from "../../../lib/cloudinary";
 import { stillSrc } from "../../../lib/contactStill";
 import { uploadImageFile } from "../../../lib/uploadImage";
 import { ImageDropZone } from "../../../components/admin/ImageDropZone";
-import { AdminDialog } from "../AdminDialog";
 import { Sortable, moveItem } from "../Sortable";
 import { btnCls, hintCls } from "../styles";
+import { ProjectPhotosDialog } from "./ProjectPhotosDialog";
 import { RemoveButton } from "./RemoveButton";
 
 /** Lista de fotos: se eligen entre los fotogramas de los proyectos o se suben, y se ordenan. */
@@ -74,33 +73,7 @@ export const StillPickerField = ({ hint, urls, projects, onChange }) => {
           </button>
         </div>
       </ImageDropZone>
-      <AdminDialog open={open} wide title="Elegir fotos" cancelLabel="Hecho" onCancel={close} testId="admin-stills-dialog">
-        <div className="max-h-[60vh] space-y-6 overflow-y-auto pr-1">
-          {projects.filter((p) => p.published !== false && p.stills?.length).map((p) => (
-            <section key={p.id || p.slug}>
-              <h4 className="mb-2 text-[13px] text-neutral-300">{p.title}</h4>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
-                {p.stills.filter(Boolean).map((still) => {
-                  const at = urls.indexOf(still);
-                  return (
-                    <button
-                      key={still}
-                      type="button"
-                      aria-pressed={at >= 0}
-                      aria-label={`Fotograma de ${p.title}`}
-                      onClick={() => toggle(still)}
-                      className={`relative aspect-video overflow-hidden rounded-md border-2 bg-neutral-900 transition-colors ${at >= 0 ? "border-white" : "border-transparent hover:border-white/50"}`}
-                    >
-                      <img src={optimizeCloudinaryUrl(still, { width: 400 })} alt="" loading="lazy" className="h-full w-full object-cover" />
-                      {at >= 0 && <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-white text-[12px] font-medium text-black">{at + 1}</span>}
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
-        </div>
-      </AdminDialog>
+      <ProjectPhotosDialog open={open} onClose={close} projects={projects} selected={urls} onPick={toggle} />
     </div>
   );
 };

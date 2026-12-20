@@ -270,8 +270,15 @@ const creditRoleEs = (c) => (c?.role === 'other' ? tr(c.label) || 'Equipo' : CRE
 const LINK_TYPE_ES = { press: 'Prensa', festival: 'Festival', other: 'Enlace' };
 
 /** Prensa y festivales del proyecto: enlaces externos rastreables. */
-function buildProjectLinksHtml(project) {
-  const links = (Array.isArray(project?.links) ? project.links : []).filter(
+function buildProjectLinksHtml(project, site) {
+  const own = Array.isArray(project?.links) ? project.links : [];
+  // Noticias de «Sobre mí» vinculadas a este proyecto (igual que getProjectLinks en la web).
+  const key = (url) => String(url || '').trim().replace(/^https?:\/\/(www\.)?/i, '').replace(/\/+$/, '');
+  const seen = new Set(own.map((l) => key(l?.url)));
+  const linked = (Array.isArray(site?.news) ? site.news : [])
+    .filter((n) => n?.project_slug && n.project_slug === project?.slug && tr(n.title) && !seen.has(key(n.url)))
+    .map((n) => ({ type: ['award', 'festival'].includes(n.kind) ? 'festival' : 'press', label: n.source || tr(n.title), url: n.url }));
+  const links = [...own, ...linked].filter(
     (l) => String(l?.label || '').trim() && /^https?:\/\//i.test(String(l?.url || '').trim()),
   );
   if (!links.length) return '';
@@ -403,7 +410,7 @@ function buildStaticBodyHtml(pathname, content, embedHtml = '') {
   ${videoBlock}
   <p>${esc(synopsis)}</p>
   <ul>${facts.map((f) => `<li>${f}</li>`).join('')}</ul>
-  ${buildProjectLinksHtml(project)}
+  ${buildProjectLinksHtml(project, content?.site)}
   ${nav}
 </main>`;
   }

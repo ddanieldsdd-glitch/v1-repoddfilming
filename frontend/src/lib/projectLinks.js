@@ -14,9 +14,28 @@ export function linkTypeLabel(type, lang = "es") {
   return found[lang] || found.es;
 }
 
-/** Enlaces listos para pintar: solo los que tienen nombre y una URL http(s) válida. */
-export function getProjectLinks(project) {
-  return (Array.isArray(project?.links) ? project.links : [])
+/** Misma página aunque cambien la barra final o el «www». */
+export const sameLinkKey = (url) => String(url || "").trim().replace(/^https?:\/\/(www\.)?/i, "").replace(/\/+$/, "");
+
+/** Una noticia de «Sobre mí» como enlace de la ficha de su proyecto. */
+const newsAsLink = (item) => ({
+  type: item.kind === "award" || item.kind === "festival" ? "festival" : "press",
+  label: String(item.source || "").trim() || item.title?.es,
+  url: item.url,
+  image: item.image,
+});
+
+/**
+ * Enlaces listos para pintar: los del proyecto y las noticias de «Sobre mí» vinculadas a él
+ * (sin repetir página). Solo los que tienen nombre y una URL http(s) válida.
+ */
+export function getProjectLinks(project, site) {
+  const own = Array.isArray(project?.links) ? project.links : [];
+  const seen = new Set(own.map((l) => sameLinkKey(l?.url)));
+  const linked = (Array.isArray(site?.news) ? site.news : [])
+    .filter((n) => n?.project_slug && n.project_slug === project?.slug && String(n.title?.es || "").trim() && !seen.has(sameLinkKey(n.url)))
+    .map(newsAsLink);
+  return [...own, ...linked]
     .map((link) => ({
       type: LINK_TYPES.some((t) => t.id === link?.type) ? link.type : "other",
       label: String(link?.label || "").trim(),
