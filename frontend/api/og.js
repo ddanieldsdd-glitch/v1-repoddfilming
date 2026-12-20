@@ -413,6 +413,14 @@ async function serveSpaShell(res, pathname = '') {
   return res.status(404).send(html);
 }
 
+/** Pantalla de carga elegida en el admin: index.html la lee antes de que arranque la web. */
+function withIntroStyle(html, content) {
+  const style = ['logo', 'curtain', 'none'].includes(content?.site?.intro_style) ? content.site.intro_style : 'logo';
+  const date = new Date(content?.site_updated_at || content?.updated_at || 0);
+  const at = Number.isNaN(date.getTime()) ? '' : date.toISOString();
+  return html.replace('<html lang="es"', `<html lang="es" data-intro="${style}" data-intro-at="${at}"`);
+}
+
 async function serveSeoPage(req, res, { ogData, jsonLd, pathname, content }) {
   const bodyHtml = buildStaticBodyHtml(pathname, content);
   const extraHead = pathname === '/' ? showreelPrefetchHead(content) : '';
@@ -423,7 +431,8 @@ async function serveSeoPage(req, res, { ogData, jsonLd, pathname, content }) {
   const baseHtml = await getBaseHtml();
   if (baseHtml) {
     res.setHeader('Cache-Control', HTML_CACHE_CONTROL);
-    return res.status(200).send(injectOGTags(baseHtml, ogData, jsonLd, { bodyHtml, extraHead }));
+    const html = injectOGTags(baseHtml, ogData, jsonLd, { bodyHtml, extraHead });
+    return res.status(200).send(pathname === '/' ? withIntroStyle(html, content) : html);
   }
 
   res.setHeader('Cache-Control', 'private, no-store');

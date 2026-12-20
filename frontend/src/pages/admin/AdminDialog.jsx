@@ -6,6 +6,8 @@ export const AdminDialog = ({
   title,
   description,
   confirmLabel = "Confirmar",
+  cancelLabel = "Cancelar",
+  wide = false,
   confirmVariant = "danger",
   onConfirm,
   onCancel,
@@ -18,7 +20,7 @@ export const AdminDialog = ({
 
   useEffect(() => {
     if (!open) return undefined;
-    confirmRef.current?.focus();
+    (confirmRef.current || cancelRef.current)?.focus();
     const onKey = (event) => {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -52,21 +54,22 @@ export const AdminDialog = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="admin-dialog-title"
+      onPointerDown={(e) => { if (e.target === e.currentTarget) onCancel?.(); }}
     >
-      <div ref={panelRef} className="w-full max-w-md border border-white/15 bg-[#0a0a0a] p-6 shadow-2xl">
+      <div ref={panelRef} className={`w-full ${wide ? "max-w-3xl" : "max-w-md"} rounded-xl border border-white/15 bg-[#0a0a0a] p-6 shadow-2xl`}>
         <h3 id="admin-dialog-title" className="text-lg font-light text-white mb-2">{title}</h3>
         {description && <p className="text-sm text-neutral-400 mb-4">{description}</p>}
         {children}
         <div className="flex justify-end gap-3 mt-6">
-          <AdminButton ref={cancelRef} variant="ghost" onClick={onCancel}>Cancelar</AdminButton>
-          <AdminButton
+          <AdminButton ref={cancelRef} variant="ghost" onClick={onCancel}>{cancelLabel}</AdminButton>
+          {onConfirm && <AdminButton
             ref={confirmRef}
             variant={confirmVariant}
             data-testid="admin-delete-confirm"
             onClick={onConfirm}
           >
             {confirmLabel}
-          </AdminButton>
+          </AdminButton>}
         </div>
       </div>
     </div>

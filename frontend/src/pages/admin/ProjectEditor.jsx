@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { toast } from "sonner";
 import { newProjectId } from "../../lib/contentStore";
 import { useAdminContent } from "./hooks/useAdminContent";
-import { ProjectForm } from "./ProjectForm";
-import { AdminButton } from "./AdminButton";
-import { AdminSection } from "./AdminSection";
+import { PROJECT_TABS, ProjectForm, tabOfError } from "./ProjectForm";
+import { AdminButton, adminButtonCls } from "./AdminButton";
+import { AdminSection, AdminTabs } from "./AdminSection";
 import { AdminDialog } from "./AdminDialog";
 import { validateProject } from "./lib/projectValidation";
 import { clearProjectDraft, loadProjectDraft, saveProjectDraft } from "./lib/projectDraft";
@@ -52,8 +53,12 @@ export const ProjectEditor = () => {
   }, [existing]);
   const [draft, setDraft] = useState(initial);
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [tab, setTab] = useState(PROJECT_TABS[0].id);
+  const [tried, setTried] = useState(!isNew); // en uno nuevo, los avisos salen al intentar guardar
   const errors = validateProject(draft, content.projects);
   const dirty = !sameValue(draft, initial);
+  const saving = saveStates.projects === "saving";
 
   const loadedKey = useRef(null);
   const baseRef = useRef(initial);
@@ -102,9 +107,13 @@ export const ProjectEditor = () => {
 
   const handleSave = async () => {
     if (Object.keys(errors).length) {
-      toast.error(Object.values(errors)[0]);
+      const [key, message] = Object.entries(errors)[0];
+      setTried(true);
+      setTab(tabOfError(key));
+      toast.error(message);
       return;
     }
+    if (saving) return;
     savedRef.current = true; // ya no hay que conservar copia de este borrador
     try {
       if (isNew) await saveNewProject(draft);
@@ -114,37 +123,77 @@ export const ProjectEditor = () => {
       return;
     }
     clearProjectDraft(draftKey);
-    navigate("/admin/projects");
+    if (isNew) navigate(`/admin/projects/${draft.id}`, { replace: true });
+    else savedRef.current = false;
   };
 
   if (!isNew && !existing) {
     return <p className="text-neutral-500">Proyecto no encontrado.</p>;
   }
 
+  const shownErrors = tried ? errors : {};
+  const alerts = new Set(Object.keys(shownErrors).map(tabOfError));
+
   return (
     <AdminSection
-      title={isNew ? "Nuevo proyecto" : draft.title || "Editar proyecto"}
-      description="Guarda de forma explícita. Los cambios se conservan en esta sesión si sales por error."
-      actions={
-        <div className="flex items-center gap-2">
-          {dirty && <span className="text-[10px] uppercase tracking-[0.18em] text-amber-400">Cambios sin guardar</span>}
-          <Link to="/admin/projects" onClick={(e) => { if (dirty) { e.preventDefault(); setConfirmLeave(true); } }}>
-            <AdminButton variant="ghost">Cancelar</AdminButton>
+      title={
+        <span className="flex min-w-0 items-center gap-3">
+          <Link
+            to="/admin/projects"
+            aria-label="Volver a Proyectos"
+            title="Volver a Proyectos"
+            onClick={(e) => { if (dirty) { e.preventDefault(); setConfirmLeave(true); } }}
+            className="-ml-2 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
           </Link>
-          <AdminButton data-testid="admin-save-project" variant="primary" disabled={saveStates.projects === "saving"} onClick={handleSave}>
-            {saveStates.projects === "saving" ? "Guardando…" : "Guardar"}
+          <span className="truncate">{draft.title || (isNew ? "Nuevo proyecto" : "Sin título")}</span>
+        </span>
+      }
+      actions={
+        <>
+          {dirty && !isNew && (
+            <>
+              <span className="hidden text-[13px] text-amber-400 sm:inline">Sin guardar</span>
+              <AdminButton variant="ghost" className="!px-2" onClick={() => setConfirmDiscard(true)}>Descartar</AdminButton>
+            </>
+          )}
+          {!isNew && existing.slug && (
+            <Link to={`/project/${existing.slug}`} target="_blank" rel="noopener noreferrer" aria-label="Ver ficha" className={`${adminButtonCls("secondary")} !px-3 sm:!px-4`}>
+              <span className="hidden sm:inline">Ver ficha</span>
+              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          )}
+          <AdminButton data-testid="admin-save-project" variant="primary" disabled={saving || (!isNew && !dirty)} onClick={handleSave}>
+            {saving ? "Guardando…" : isNew ? "Crear proyecto" : dirty ? "Guardar" : "Guardado"}
           </AdminButton>
-        </div>
+        </>
+      }
+      tabs={
+        <AdminTabs
+          active={tab}
+          onChange={(id) => { setTab(id); window.scrollTo({ top: 0, behavior: "instant" }); }}
+          tabs={PROJECT_TABS.map((t) => ({ ...t, count: t.countOf?.(draft), alert: alerts.has(t.id) }))}
+        />
       }
     >
-      <ProjectForm value={draft} onChange={setDraft} errors={errors} />
+      <ProjectForm value={draft} onChange={setDraft} errors={shownErrors} tab={tab} />
       <AdminDialog
         open={confirmLeave}
         title="Cambios sin guardar"
-        description="Si sales ahora, el borrador se conserva en esta sesión."
-        confirmLabel="Salir"
+        description="Puedes salir: lo que has escrito te espera aquí mientras no cierres esta pestaña del navegador, pero no se verá en la web hasta que lo guardes."
+        confirmLabel="Salir sin guardar"
+        confirmVariant="primary"
         onCancel={() => setConfirmLeave(false)}
         onConfirm={() => navigate("/admin/projects")}
+      />
+      <AdminDialog
+        open={confirmDiscard}
+        title="Descartar cambios"
+        description="El proyecto vuelve a como estaba la última vez que lo guardaste."
+        confirmLabel="Descartar"
+        onCancel={() => setConfirmDiscard(false)}
+        onConfirm={() => { setDraft(initial); setConfirmDiscard(false); }}
       />
     </AdminSection>
   );

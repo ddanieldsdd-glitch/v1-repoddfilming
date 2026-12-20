@@ -1,28 +1,28 @@
 import { NavLink } from "react-router-dom";
-import { T } from "../../lib/i18n";
+import { Clapperboard, History, LayoutGrid, UserRound } from "lucide-react";
 
 const LINKS = [
-  { to: "/admin/projects", label: T.admin.projects.es },
-  { to: "/admin/home", label: T.admin.home.es },
-  { to: "/admin/site", label: T.admin.site.es },
-  { to: "/admin/history", label: T.admin.history.es },
+  { to: "/admin/projects", label: "Proyectos", icon: Clapperboard },
+  { to: "/admin/home", label: "Portada", icon: LayoutGrid },
+  { to: "/admin/site", label: "Sitio", icon: UserRound },
+  { to: "/admin/history", label: "Copias", icon: History },
 ];
 
-export const AdminNav = () => (
-  <nav className="flex flex-wrap gap-2" data-testid="admin-nav">
-    {LINKS.map((link) => (
+/** Menú del admin: lateral en ordenador, barra inferior en el móvil. */
+export const AdminNav = ({ mobile = false }) => (
+  <nav className={mobile ? "grid grid-cols-4" : "space-y-1"} data-testid={mobile ? "admin-nav-mobile" : "admin-nav"} aria-label="Admin">
+    {LINKS.map(({ to, label, icon: Icon }) => (
       <NavLink
-        key={link.to}
-        to={link.to}
+        key={to}
+        to={to}
         className={({ isActive }) =>
-          `border px-3 py-2 text-[10px] tracking-[0.18em] uppercase transition ${
-            isActive
-              ? "border-white bg-white text-black"
-              : "border-white/20 text-neutral-400 hover:text-white"
+          `${mobile ? "flex flex-col items-center gap-1 py-2.5 text-[11px]" : "flex items-center gap-3 rounded-md px-3 py-2.5 text-[14px]"} transition-colors ${
+            isActive ? `text-white ${mobile ? "" : "bg-white/10"}` : "text-neutral-400 hover:text-white"
           }`
         }
       >
-        {link.label}
+        <Icon className="h-[18px] w-[18px]" strokeWidth={1.6} aria-hidden="true" />
+        {label}
       </NavLink>
     ))}
   </nav>

@@ -1,18 +1,38 @@
 import { useMemo } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { ArrowUpRight } from "lucide-react";
 import { ImageUrlField } from "./fields/ImageUrlField";
 import { Field } from "./fields/Field";
 import { I18nField, ValidatedField, inputCls, textareaCls } from "./ValidatedField";
-import { AdminSection } from "./AdminSection";
+import { AdminGroup, AdminSection, AdminTabPanel, AdminTabs } from "./AdminSection";
+import { adminButtonCls } from "./AdminButton";
 import { AboutGalleryField } from "./fields/AboutGalleryField";
 import { CollaboratorsField } from "./fields/CollaboratorsField";
 import { SiteLinkStyleField } from "./fields/SiteLinkStyleField";
-import { UrlListField } from "./fields/UrlListField";
+import { NewsField } from "./fields/NewsField";
+import { StillPickerField } from "./fields/StillPickerField";
 import { BrandLogosField } from "./fields/BrandLogosField";
+import { LimitField, LINE_OPTIONS } from "./fields/LimitField";
+import { StyleCards } from "./fields/StyleCards";
+import { INTRO_STYLES, getIntroStyle } from "../../lib/intro";
+import { NEWS_MAX_DEFAULT, NEWS_STYLES, getNewsStyle, toLimit } from "../../lib/news";
+import { getContactPhotos } from "../../lib/contactStill";
 import { getAboutGalleryItems } from "../../lib/aboutGallery";
 import { SaveStatus } from "./SaveStatus";
 import { useAdminContent } from "./hooks/useAdminContent";
 import { useSectionDraft } from "./hooks/useSectionDraft";
 import { validateSite } from "./lib/projectValidation";
+
+const TABS = [
+  { id: "identity", label: "Identidad", page: "/" },
+  { id: "about", label: "Sobre mí", page: "/about" },
+  { id: "contact", label: "Contacto", page: "/contact" },
+  { id: "companies", label: "Productoras", page: "/" },
+  { id: "logos", label: "Enlaces y logos", page: "/work" },
+  { id: "seo", label: "Buscadores", page: "/" },
+];
+const tabOfError = (key) => (key.startsWith("news") ? "about" : key.startsWith("collaborators") ? "companies" : key.startsWith("brand_logos") ? "logos" : "contact");
+const SOCIAL = { instagram: "Instagram", vimeo: "Vimeo", linkedin: "LinkedIn", imdb: "IMDb" };
 
 export const SiteSection = () => {
   const { content, saveSite, saveStates, reload } = useAdminContent();
@@ -26,104 +46,123 @@ export const SiteSection = () => {
   const errors = validateSite(draft.site);
   const updSite = (patch) => setDraft((d) => ({ ...d, site: { ...d.site, ...patch } }));
   const updI18n = (path, lang, v) => {
-    if (path === "about") setDraft((d) => ({ ...d, about: { ...d.about, [lang]: v } }));
-    else setDraft((d) => ({ ...d, site: { ...d.site, [path]: { ...(d.site[path] || {}), [lang]: v } } }));
+    setDraft((d) => ({ ...d, site: { ...d.site, [path]: { ...(d.site[path] || {}), [lang]: v } } }));
   };
   const updSocial = (k, v) =>
     setDraft((d) => ({ ...d, site: { ...d.site, social: { ...d.site.social, [k]: v } } }));
 
+  const [params, setParams] = useSearchParams();
+  const tab = TABS.find((t) => t.id === params.get("tab")) || TABS[0];
+  const alerts = new Set(Object.keys(errors).map(tabOfError));
+  const contactPhotos = getContactPhotos(draft.site);
+
   return (
     <AdminSection
-      title="Información del sitio"
-      description="Identidad, about, SEO y contacto. El showreel se edita en Pantalla principal."
-      actions={<SaveStatus saveState={status === "idle" || status === "saved" ? saveStates.site : status} onReload={reload} lastSavedAt={status === "saved" ? new Date() : null} />}
+      title="Sitio"
+      actions={
+        <>
+          <SaveStatus saveState={status === "idle" || status === "saved" ? saveStates.site : status} onReload={reload} />
+          <Link to={tab.page} target="_blank" rel="noopener noreferrer" className={adminButtonCls("secondary")}>
+            Ver página
+            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </>
+      }
+      tabs={
+        <AdminTabs
+          active={tab.id}
+          onChange={(id) => { setParams({ tab: id }, { replace: true }); window.scrollTo({ top: 0, behavior: "instant" }); }}
+          tabs={TABS.map((t) => ({ ...t, alert: alerts.has(t.id) }))}
+        />
+      }
     >
-      <h3 className="text-[11px] tracking-[0.24em] uppercase text-neutral-500 mb-4">Identidad</h3>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-10">
-        <Field label="Nombre">
-          <input className={inputCls} value={draft.site.name || ""} onChange={(e) => updSite({ name: e.target.value })} />
-        </Field>
-        <I18nField label="Título" es={draft.site.title?.es} en={draft.site.title?.en} onChangeEs={(v) => updI18n("title", "es", v)} onChangeEn={(v) => updI18n("title", "en", v)} />
-        <I18nField label="Ubicación" es={draft.site.location?.es} en={draft.site.location?.en} onChangeEs={(v) => updI18n("location", "es", v)} onChangeEn={(v) => updI18n("location", "en", v)} />
-        <I18nField label="Tagline" es={draft.site.tagline?.es} en={draft.site.tagline?.en} onChangeEs={(v) => updI18n("tagline", "es", v)} onChangeEn={(v) => updI18n("tagline", "en", v)} />
-        <ImageUrlField label="Logo blanco" value={draft.site.logo_white || ""} onChange={(url) => updSite({ logo_white: url })} assetType="site" />
-      </div>
-
-      <h3 className="text-[11px] tracking-[0.24em] uppercase text-neutral-500 mb-4">About</h3>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-10">
-        <AboutGalleryField
-          items={getAboutGalleryItems(draft.site)}
-          projects={content.projects || []}
-          onChange={(next) =>
-            // about_image = primera foto, para que la foto única antigua siga en sincronía.
-            updSite({ about_gallery: next, about_image: next.find((g) => g.url)?.url || "" })
-          }
-        />
-        <I18nField multiline label="Texto" es={draft.about?.es} en={draft.about?.en} onChangeEs={(v) => updI18n("about", "es", v)} onChangeEn={(v) => updI18n("about", "en", v)} />
-      </div>
-
-      <h3 className="text-[11px] tracking-[0.24em] uppercase text-neutral-500 mb-4">Contacto</h3>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-10">
-        <div className="md:col-span-2">
-          <UrlListField
-            label="Fotos de Contacto"
-            urls={draft.site.contact_images?.length ? draft.site.contact_images : draft.site.contact_image ? [draft.site.contact_image] : []}
-            onChange={(next) => updSite({ contact_images: next, contact_image: next[0] || "" })}
-            assetType="site"
-          />
-          <p className="mt-2 text-[11px] text-neutral-500">
-            Independientes de las de About. Mejor verticales (retrato o still). Con varias, van pasando con un fundido lento. Vacío: se usa un still de un proyecto.
-          </p>
-        </div>
-      </div>
-
-      <h3 className="text-[11px] tracking-[0.24em] uppercase text-neutral-500 mb-4">Aspecto de los enlaces externos</h3>
-      <div className="mb-10">
-        <SiteLinkStyleField site={draft.site} projects={content.projects || []} onChange={(link_style) => updSite({ link_style })} />
-      </div>
-
-      <h3 className="text-[11px] tracking-[0.24em] uppercase text-neutral-500 mb-4">Logos de cámaras, ópticas, película y plataformas</h3>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-10">
-        <BrandLogosField
-          items={draft.site.brand_logos || []}
-          projects={content.projects || []}
-          onChange={(next) => updSite({ brand_logos: next })}
-        />
-      </div>
-
-      <h3 className="text-[11px] tracking-[0.24em] uppercase text-neutral-500 mb-4">Productoras colaboradoras</h3>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-10">
-        <CollaboratorsField
-          items={draft.site.collaborators || []}
-          onChange={(next) => updSite({ collaborators: next })}
-          errors={errors}
-        />
-      </div>
-
-      <h3 className="text-[11px] tracking-[0.24em] uppercase text-neutral-500 mb-4">SEO</h3>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-10">
-        <ValidatedField label="Meta description ES" counter={(draft.site.meta_description?.es || "").length}>
-          <textarea className={textareaCls} value={draft.site.meta_description?.es || ""} onChange={(e) => updI18n("meta_description", "es", e.target.value)} />
-        </ValidatedField>
-        <ValidatedField label="Meta description EN" counter={(draft.site.meta_description?.en || "").length}>
-          <textarea className={textareaCls} value={draft.site.meta_description?.en || ""} onChange={(e) => updI18n("meta_description", "en", e.target.value)} />
-        </ValidatedField>
-      </div>
-
-      <h3 className="text-[11px] tracking-[0.24em] uppercase text-neutral-500 mb-4">Contacto</h3>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        <ValidatedField label="Email" error={errors.email}>
-          <input className={inputCls} value={draft.site.social?.email || ""} onChange={(e) => updSocial("email", e.target.value)} />
-        </ValidatedField>
-        <ValidatedField label="Teléfono" error={errors.phone}>
-          <input className={inputCls} value={draft.site.social?.phone || ""} onChange={(e) => updSocial("phone", e.target.value)} />
-        </ValidatedField>
-        {["instagram", "vimeo", "linkedin", "imdb"].map((key) => (
-          <Field key={key} label={key}>
-            <input className={inputCls} value={draft.site.social?.[key] || ""} onChange={(e) => updSocial(key, e.target.value)} />
+      <AdminTabPanel id="identity" active={tab.id}>
+        <AdminGroup>
+          <Field label="Nombre">
+            <input className={inputCls} value={draft.site.name || ""} onChange={(e) => updSite({ name: e.target.value })} />
           </Field>
-        ))}
-      </div>
+          <ImageUrlField label="Logo blanco" value={draft.site.logo_white || ""} onChange={(url) => updSite({ logo_white: url })} assetType="site" previewFit="contain" />
+          <I18nField label="Título" es={draft.site.title?.es} en={draft.site.title?.en} onChangeEs={(v) => updI18n("title", "es", v)} onChangeEn={(v) => updI18n("title", "en", v)} />
+          <I18nField label="Ubicación" es={draft.site.location?.es} en={draft.site.location?.en} onChangeEs={(v) => updI18n("location", "es", v)} onChangeEn={(v) => updI18n("location", "en", v)} />
+        </AdminGroup>
+        <AdminGroup title="Pantalla de carga del inicio" hint="Lo que se ve al abrir la web mientras carga el reel. Tu cambio puede tardar hasta una hora en llegar a quien entra por primera vez.">
+          <StyleCards testId="admin-intro-style" label="Pantalla de carga" options={INTRO_STYLES} value={getIntroStyle(draft.site.intro_style)} onChange={(intro_style) => updSite({ intro_style })} tryUrl={(id) => `/?intro=${id}`} />
+        </AdminGroup>
+      </AdminTabPanel>
+
+      <AdminTabPanel id="about" active={tab.id}>
+        <AdminGroup title="Texto">
+          <I18nField multiline label="Sobre ti" es={draft.site.about_short?.es} en={draft.site.about_short?.en} onChangeEs={(v) => updI18n("about_short", "es", v)} onChangeEn={(v) => updI18n("about_short", "en", v)} />
+          <LimitField testId="admin-about-lines" label="Cuánto texto se ve" value={toLimit(draft.site.about_lines)} options={LINE_OPTIONS} onChange={(about_lines) => updSite({ about_lines })} />
+        </AdminGroup>
+        <AdminGroup title="Tus fotos">
+          <AboutGalleryField
+            items={getAboutGalleryItems(draft.site)}
+            projects={content.projects || []}
+            onChange={(next) =>
+              // about_image = primera foto, para que la foto única antigua siga en sincronía.
+              updSite({ about_gallery: next, about_image: next.find((g) => g.url)?.url || "" })
+            }
+          />
+        </AdminGroup>
+        <AdminGroup title="News">
+          <StyleCards testId="admin-news-style" label="Formato de News" options={NEWS_STYLES} value={getNewsStyle(draft.site.news_style)} onChange={(news_style) => updSite({ news_style })} />
+          <LimitField testId="admin-news-max" label="Cuántas noticias se ven" value={toLimit(draft.site.news_max, NEWS_MAX_DEFAULT)} options={[[0, "Todas"], ...[1, 2, 3, 4, 5, 6, 8, 10].map((n) => [n, `${n} y «Ver más»`])]} onChange={(news_max) => updSite({ news_max })} />
+          <LimitField testId="admin-news-lines" label="Cuánto texto se ve en cada una" value={toLimit(draft.site.news_lines)} options={LINE_OPTIONS} onChange={(news_lines) => updSite({ news_lines })} />
+          <NewsField items={draft.site.news || []} onChange={(news) => updSite({ news })} errors={errors} />
+        </AdminGroup>
+      </AdminTabPanel>
+
+      <AdminTabPanel id="contact" active={tab.id}>
+        <AdminGroup title="Frase y fotos">
+          <I18nField label="Cita" es={draft.site.tagline?.es} en={draft.site.tagline?.en} onChangeEs={(v) => updI18n("tagline", "es", v)} onChangeEn={(v) => updI18n("tagline", "en", v)} />
+          <StillPickerField
+            hint={`Panorámicas: se recortan por arriba y por abajo. Con varias, cada visita abre con la siguiente.${contactPhotos.length ? "" : " Ahora no hay ninguna: la web usa la foto de Portada del primer proyecto."}`}
+            urls={contactPhotos}
+            projects={content.projects || []}
+            onChange={(urls) => updSite({ contact_image: urls[0] || "", contact_images: urls })}
+          />
+        </AdminGroup>
+        <AdminGroup title="Datos">
+          <ValidatedField label="Email" error={errors.email}>
+            <input className={inputCls} value={draft.site.social?.email || ""} onChange={(e) => updSocial("email", e.target.value)} />
+          </ValidatedField>
+          <ValidatedField label="Teléfono" error={errors.phone}>
+            <input className={inputCls} value={draft.site.social?.phone || ""} onChange={(e) => updSocial("phone", e.target.value)} />
+          </ValidatedField>
+          {Object.entries(SOCIAL).map(([key, label]) => (
+            <Field key={key} label={label}>
+              <input className={inputCls} placeholder="https://…" value={draft.site.social?.[key] || ""} onChange={(e) => updSocial(key, e.target.value)} />
+            </Field>
+          ))}
+        </AdminGroup>
+      </AdminTabPanel>
+
+      <AdminTabPanel id="companies" active={tab.id}>
+        <CollaboratorsField items={draft.site.collaborators || []} onChange={(next) => updSite({ collaborators: next })} errors={errors} />
+      </AdminTabPanel>
+
+      <AdminTabPanel id="logos" active={tab.id}>
+        <div>
+          <h2 className="mb-2 text-[15px] text-white">Aspecto de los enlaces externos</h2>
+          <SiteLinkStyleField site={draft.site} projects={content.projects || []} onChange={(link_style) => updSite({ link_style })} />
+        </div>
+        <div>
+          <h2 className="mb-2 text-[15px] text-white">Logos de cámaras, ópticas, película y plataformas</h2>
+          <BrandLogosField items={draft.site.brand_logos || []} projects={content.projects || []} onChange={(next) => updSite({ brand_logos: next })} />
+        </div>
+      </AdminTabPanel>
+
+      <AdminTabPanel id="seo" active={tab.id}>
+        <AdminGroup title="Descripción en buscadores" hint="El texto que Google enseña bajo el nombre de la web. Mejor por debajo de 160 caracteres.">
+          <ValidatedField label="Español" counter={(draft.site.meta_description?.es || "").length}>
+            <textarea className={textareaCls} value={draft.site.meta_description?.es || ""} onChange={(e) => updI18n("meta_description", "es", e.target.value)} />
+          </ValidatedField>
+          <ValidatedField label="Inglés" counter={(draft.site.meta_description?.en || "").length}>
+            <textarea className={textareaCls} value={draft.site.meta_description?.en || ""} onChange={(e) => updI18n("meta_description", "en", e.target.value)} />
+          </ValidatedField>
+        </AdminGroup>
+      </AdminTabPanel>
     </AdminSection>
   );
 };

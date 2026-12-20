@@ -1,4 +1,4 @@
-import { canReorderProjects, filterProjects, swapAdjacentInSubsequence } from "./filterProjects";
+import { canReorderProjects, filterProjects, moveInSubsequence } from "./filterProjects";
 
 const projects = [
   { id: "p-1", title: "Origami", slug: "origami", director: "Ana", category: "fiction", year: 2024, published: true, home_featured: true },
@@ -19,7 +19,7 @@ describe("filterProjects", () => {
   });
 });
 
-describe("swapAdjacentInSubsequence", () => {
+describe("moveInSubsequence", () => {
   const ordered = [
     { id: "f1", category: "fiction" },
     { id: "c1", category: "commercial" },
@@ -30,19 +30,23 @@ describe("swapAdjacentInSubsequence", () => {
 
   test("swaps within a category without mixing others", () => {
     const fictionIds = ["f1", "f2", "f3"];
-    expect(swapAdjacentInSubsequence(ordered, fictionIds, 1, -1)).toEqual(["f2", "c1", "f1", "f3", "c2"]);
-    expect(swapAdjacentInSubsequence(ordered, fictionIds, 1, 1)).toEqual(["f1", "c1", "f3", "f2", "c2"]);
+    expect(moveInSubsequence(ordered, fictionIds, 1, 0)).toEqual(["f2", "c1", "f1", "f3", "c2"]);
+    expect(moveInSubsequence(ordered, fictionIds, 1, 2)).toEqual(["f1", "c1", "f3", "f2", "c2"]);
+  });
+
+  test("moves several positions at once", () => {
+    expect(moveInSubsequence(ordered, ["f1", "f2", "f3"], 0, 2)).toEqual(["f2", "c1", "f3", "f1", "c2"]);
   });
 
   test("swaps adjacent items when the subsequence is the full list", () => {
     const ids = ordered.map((p) => p.id);
-    expect(swapAdjacentInSubsequence(ordered, ids, 0, 1)).toEqual(["c1", "f1", "f2", "f3", "c2"]);
+    expect(moveInSubsequence(ordered, ids, 0, 1)).toEqual(["c1", "f1", "f2", "f3", "c2"]);
   });
 
   test("is a no-op at the edges", () => {
     const ids = ordered.map((p) => p.id);
-    expect(swapAdjacentInSubsequence(ordered, ids, 0, -1)).toEqual(ids);
-    expect(swapAdjacentInSubsequence(ordered, ids, ids.length - 1, 1)).toEqual(ids);
+    expect(moveInSubsequence(ordered, ids, 0, -1)).toEqual(ids);
+    expect(moveInSubsequence(ordered, ids, ids.length - 1, ids.length)).toEqual(ids);
   });
 });
 

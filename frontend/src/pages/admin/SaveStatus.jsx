@@ -1,49 +1,32 @@
-export const SaveStatus = ({ saveState, lastSavedAt, onReload }) => {
-  if (saveState === "idle" && !lastSavedAt) return null;
+const LABELS = {
+  saving: "Guardando…",
+  dirty: "Guardando en un momento…",
+  invalid: "Sin guardar: revisa lo marcado",
+  saved: "Guardado",
+  error: "No se ha podido guardar",
+  conflict: "Hay una versión más nueva",
+};
 
-  const label =
-    saveState === "saving"
-      ? "Guardando…"
-      : saveState === "dirty"
-        ? "Cambios pendientes…"
-      : saveState === "invalid"
-        ? "Sin guardar: revisa los campos marcados"
-      : saveState === "saved" && lastSavedAt
-        ? `Guardado ${formatRelative(lastSavedAt)}`
-        : saveState === "error"
-          ? "Error al guardar"
-          : saveState === "conflict"
-            ? "Conflicto de versión"
-            : lastSavedAt
-              ? `Guardado ${formatRelative(lastSavedAt)}`
-              : "";
-
+/** Estado del guardado automático. En reposo recuerda que se guarda solo. */
+export const SaveStatus = ({ saveState, onReload }) => {
+  const problem = ["error", "conflict", "invalid"].includes(saveState);
+  const busy = saveState === "saving" || saveState === "dirty";
   return (
     <div
-      className={`text-[10px] tracking-[0.18em] uppercase ${
-        ["error", "conflict", "invalid"].includes(saveState)
-          ? "text-amber-400"
-          : "text-neutral-500"
-      }`}
+      className={`flex items-center gap-2 text-[13px] ${problem ? "text-amber-400" : "text-neutral-400"}`}
       data-testid="admin-save-status"
+      role="status"
     >
-      {label}
+      <span
+        aria-hidden="true"
+        className={`h-1.5 w-1.5 rounded-full ${problem ? "bg-amber-400" : busy ? "animate-pulse bg-white" : "bg-emerald-400"}`}
+      />
+      {LABELS[saveState] || "Se guarda solo"}
       {saveState === "conflict" && onReload && (
-        <button
-          type="button"
-          onClick={onReload}
-          className="ml-3 border border-amber-400/40 px-2 py-0.5 text-[9px] hover:bg-amber-400 hover:text-black transition"
-        >
+        <button type="button" onClick={onReload} className="rounded-md border border-amber-400/40 px-2 py-1 text-[12px] transition-colors hover:bg-amber-400 hover:text-black">
           Recargar
         </button>
       )}
     </div>
   );
 };
-
-function formatRelative(date) {
-  const seconds = Math.max(1, Math.round((Date.now() - date.getTime()) / 1000));
-  if (seconds < 60) return `hace ${seconds}s`;
-  const minutes = Math.round(seconds / 60);
-  return `hace ${minutes} min`;
-}

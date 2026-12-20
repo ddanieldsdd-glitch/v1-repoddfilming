@@ -1,128 +1,102 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight } from "lucide-react";
 import { useContent, useLang } from "../lib/useContent";
 import { T, tr } from "../lib/i18n";
 import { formatPhoneDisplay, telHref } from "../lib/utils";
 import { safeHref } from "../lib/safeUrl";
-import { optimizeCloudinaryUrl } from "../lib/cloudinary";
-import { getContactImages } from "../lib/contactImages";
+import { getContactStill, stillSrc } from "../lib/contactStill";
+import { StillLink } from "../components/StillLink";
 
-/** Con varias fotos, pasa de una a otra con un fundido lento. */
-function useRotation(count, ms = 6500) {
-  const [i, setI] = useState(0);
-  useEffect(() => {
-    if (count < 2) return undefined;
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return undefined;
-    const t = setInterval(() => setI((v) => (v + 1) % count), ms);
-    return () => clearInterval(t);
-  }, [count, ms]);
-  return count ? i % count : 0;
+const linkCls = "outline-none transition-colors hover:text-white focus-visible:underline focus-visible:underline-offset-4";
+
+/**
+ * Cita + autor. El autor va siempre en su propia línea y entero
+ * («— Roger Deakins»), aunque en el admin se separe con espacios o con «—».
+ */
+function splitTagline(text) {
+  const raw = String(text || "").trim();
+  const match = raw.match(/^([\s\S]+?)(?:\s{2,}|\n|\s[—–-]\s)\s*[—–-]?\s*([^\n]+)$/);
+  const stripQuotes = (q) => q.trim().replace(/^["«“'']+|["»”'']+$/g, "").trim();
+  return { quote: stripQuotes(match ? match[1] : raw), author: match ? match[2].trim() : "" };
 }
 
-const Row = ({ label, children }) => (
-  <div className="grid grid-cols-[7.5rem_1fr] items-baseline gap-4 border-b border-white/[0.08] py-3.5">
-    <span className="text-[10px] tracking-[0.2em] uppercase text-neutral-500">{label}</span>
-    <div className="min-w-0 text-[15px] text-neutral-200">{children}</div>
-  </div>
-);
+const VISITS_KEY = "ddp_contact_visits";
+const readVisits = () => {
+  try {
+    return Number(localStorage.getItem(VISITS_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+};
 
+/** Un fotograma, la cita y los datos: todo en una pantalla. */
 export default function Contact() {
   const content = useContent();
   const [lang] = useLang();
-  const site = content.site;
-  const s = site.social;
-  const es = lang === "es";
-  const images = getContactImages(site, content.projects || []);
-  const active = useRotation(images.length);
-  const image = images[0];
-
+  // Con varias fotos elegidas, cada visita abre con la siguiente; mientras miras no cambia.
+  const [visit] = useState(readVisits);
+  useEffect(() => {
+    try {
+      localStorage.setItem(VISITS_KEY, String(visit + 1));
+    } catch { /* almacenamiento bloqueado: siempre la primera */ }
+  }, [visit]);
+  const { tagline, location, social, showreel_url: showreel } = content.site;
+  const opening = getContactStill(content.site, content.projects || [], visit);
+  const { quote, author } = splitTagline(tr(tagline, lang));
   const links = [
-    { key: "instagram", label: "Instagram", href: safeHref(s.instagram) },
-    { key: "vimeo", label: "Vimeo", href: safeHref(s.vimeo) },
-    { key: "linkedin", label: "LinkedIn", href: safeHref(s.linkedin) },
-    { key: "imdb", label: "IMDb", href: safeHref(s.imdb) },
-  ].filter((l) => l.href);
+    ["instagram", "Instagram"],
+    ["vimeo", "Vimeo"],
+    ["linkedin", "LinkedIn"],
+    ["imdb", "IMDb"],
+  ].map(([key, label]) => ({ key, label, href: safeHref(social[key]) })).filter((l) => l.href);
 
   return (
-    <div data-testid="contact-page" className="cinema-page pt-24 md:pt-28 pb-16 md:pb-20 min-h-screen">
-      <div className="px-4 sm:px-6 md:px-12 lg:px-16 grid grid-cols-1 md:grid-cols-12 gap-10 md:gap-14 lg:gap-20 md:items-start">
-        {/* ── Imagen vertical a toda altura ──────────────────────── */}
-        {image && (
-          <div className="md:col-span-5 md:sticky md:top-24">
-            <div className="relative h-[52svh] md:h-[calc(100svh-8.5rem)] overflow-hidden rounded-[0.375rem] md:rounded-[0.5rem] bg-neutral-950">
-              {images.map((url, i) => (
-                <img
-                  key={url}
-                  src={optimizeCloudinaryUrl(url, { width: 1200 })}
-                  alt={i === active ? site.name || "" : ""}
-                  aria-hidden={i !== active}
-                  style={{ transitionDuration: "1600ms" }}
-                  loading={i === 0 ? "eager" : "lazy"}
-                  data-testid={i === 0 ? "contact-image" : undefined}
-                  className={`absolute inset-0 h-full w-full object-cover transition-opacity ease-out ${i === active ? "opacity-100" : "opacity-0"}`}
-                />
-              ))}
-            </div>
-          </div>
+    <div
+      data-testid="contact-page"
+      className="cinema-page flex min-h-[100svh] flex-col gap-9 px-5 pb-10 pt-20 sm:px-8 md:gap-11 md:px-12 md:pt-24 lg:px-16"
+    >
+      <h1 className="sr-only">{tr(T.contact.title, lang)}</h1>
+      {opening && (
+        <StillLink still={opening} className="relative aspect-[3/2] w-full overflow-hidden bg-neutral-950 md:aspect-auto md:min-h-[18rem] md:flex-1">
+          <img
+            src={stillSrc(opening.url, 2000)}
+            alt={opening.projectTitle}
+            fetchPriority="high"
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        </StillLink>
+      )}
+
+      <div className="flex flex-col gap-12 md:flex-row md:items-end md:justify-between md:gap-16">
+        {quote && (
+          <figure>
+            <blockquote lang="en" className="max-w-[19ch] text-balance font-display text-[clamp(2.1rem,9.4vw,3rem)] font-light leading-[1.06] tracking-[-0.045em] text-white md:text-[min(4.3vw,8svh)]">
+              {quote}
+            </blockquote>
+            {author && <figcaption className={`mt-5 text-[11px] uppercase tracking-[0.18em] text-neutral-500`}>— {author}</figcaption>}
+          </figure>
         )}
 
-        {/* ── Datos ──────────────────────────────────────────────── */}
-        <div className={`${image ? "md:col-span-7" : "md:col-span-8"} md:pt-6 lg:pt-10`}>
-          <p className="text-[11px] font-medium tracking-[0.22em] uppercase text-neutral-500 mb-5">
-            {tr(T.contact.title, lang)}
-          </p>
-          <h1 className="font-display text-2xl md:text-3xl lg:text-4xl tracking-[-0.03em] font-light leading-[1.15] max-w-xl text-[var(--cinema-fg)]">
-            {tr(T.contact.intro, lang)}
-          </h1>
-
+        <div className="flex shrink-0 flex-col gap-4 text-[15px] text-neutral-400">
+          <p className="text-neutral-200">{tr(T.contact.invite, lang)}</p>
           <a
-            href={`mailto:${s.email}`}
+            href={`mailto:${social.email}`}
             data-testid="contact-email-link"
-            className="group mt-10 md:mt-14 inline-flex max-w-full items-baseline gap-3 font-display text-[1.6rem] sm:text-4xl lg:text-5xl tracking-[-0.035em] font-light text-white"
+            className="w-fit border-b border-white/30 pb-1 text-xl text-white outline-none transition-colors duration-300 hover:border-white focus-visible:border-white md:text-2xl"
           >
-            <span className="min-w-0 break-all sm:break-normal border-b border-white/20 pb-1 transition-colors duration-300 group-hover:border-white">
-              {s.email}
-            </span>
-            <ArrowUpRight className="h-5 w-5 shrink-0 text-white/40 transition group-hover:text-white group-hover:-translate-y-0.5 group-hover:translate-x-0.5" strokeWidth={1.5} />
+            {social.email}
           </a>
-
-          <div className="mt-10 md:mt-14 border-t border-white/[0.08]">
-            {s.phone && (
-              <Row label={tr(T.contact.phone, lang)}>
-                <a href={telHref(s.phone)} data-testid="contact-phone-link" className="whitespace-nowrap hover:text-white transition-colors">
-                  {formatPhoneDisplay(s.phone)}
-                </a>
-              </Row>
+          <div className="flex flex-wrap gap-x-8 gap-y-2">
+            {social.phone && (
+              <a href={telHref(social.phone)} data-testid="contact-phone-link" className={linkCls}>{formatPhoneDisplay(social.phone)}</a>
             )}
-            {site.location && <Row label={es ? "Base" : "Based in"}>{tr(site.location, lang)}</Row>}
-            {links.length > 0 && (
-              <Row label={tr(T.contact.follow, lang)}>
-                <div className="flex flex-wrap gap-x-5 gap-y-1.5">
-                  {links.map((l) => (
-                    <a
-                      key={l.key}
-                      href={l.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      data-testid={`contact-${l.key}`}
-                      className="group inline-flex items-center gap-1 hover:text-white transition-colors"
-                    >
-                      {l.label}
-                      <ArrowUpRight className="h-3 w-3 text-white/35 transition group-hover:text-white" strokeWidth={1.5} />
-                    </a>
-                  ))}
-                </div>
-              </Row>
-            )}
-            {site.showreel_url && (
-              <Row label="Showreel">
-                <Link to="/showreel" className="group inline-flex items-center gap-1 hover:text-white transition-colors">
-                  {es ? "Ver showreel" : "Watch showreel"}
-                  <ArrowUpRight className="h-3 w-3 text-white/35 transition group-hover:text-white" strokeWidth={1.5} />
-                </Link>
-              </Row>
-            )}
+            {location && <span>{tr(location, lang)}</span>}
+          </div>
+          <div className="flex flex-wrap gap-x-6 gap-y-2">
+            {links.map((l) => (
+              <a key={l.key} href={l.href} target="_blank" rel="noopener noreferrer" data-testid={`contact-${l.key}`} className={linkCls}>{l.label}</a>
+            ))}
+            {showreel && <Link to="/showreel" className={linkCls}>Showreel</Link>}
           </div>
         </div>
       </div>

@@ -2,7 +2,7 @@ import { getBrandLogos } from "../../../lib/projectSheet";
 import { watchLinkLabel } from "../../../lib/linkStyles";
 import { detectPlatform, externalRole, getAutoLinkImages } from "../../../lib/watchLinks";
 import { useAdminContent } from "../hooks/useAdminContent";
-import { inputCls } from "../styles";
+import { hintCls, inputCls } from "../styles";
 import { ValidatedField } from "../ValidatedField";
 import { LinkStyleField } from "./LinkStyleField";
 
@@ -19,15 +19,15 @@ export const WatchLinksField = ({ value, onChange, errors = {}, projectSlug, onU
 
   return (
     <div className="space-y-4">
-      <p className="text-[11px] text-neutral-500">
-        La web reconoce la plataforma por la dirección y usa su logo (súbelo una vez en Sitio). El aspecto general también se elige en Sitio; aquí puedes cambiarlo solo para este proyecto.
+      <p className={hintCls}>
+        La web reconoce la plataforma por la dirección y usa su logo (se sube una vez en Sitio, «Enlaces y logos»). El aspecto general también se elige allí; aquí puedes cambiarlo solo para este proyecto.
       </p>
       {SLOTS.map(({ id, field, label, placeholder }) => {
         const href = String(value[field] || "").trim();
         const platform = detectPlatform(href);
         const role = id === "watch" ? "watch" : externalRole(href, value.watch_link);
         return (
-          <div key={id} className="border border-white/10 p-3 space-y-3">
+          <div key={id} className="rounded-lg border border-white/10 p-4 space-y-3">
             <ValidatedField label={label} error={errors[field]}>
               <input className={inputCls} placeholder={placeholder} value={value[field] || ""} onChange={(e) => onChange({ [field]: e.target.value.trim() })} />
             </ValidatedField>

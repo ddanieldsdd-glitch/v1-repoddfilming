@@ -3,7 +3,7 @@ const { assertSafePayload } = require('./_sanitize');
 const applyCors = require('./_cors');
 const { getMergedContent, getPublishedProjects, getDb, COLLECTION } = require('./_content');
 const { listHistory, getHistoryEntry } = require('./_contentHistory');
-const { replaceFullContent, toHttpError } = require('./_contentMutations');
+const { replaceFullContent, restoreHistoryEntry, toHttpError } = require('./_contentMutations');
 
 // Lo único que ve la web pública (sin claves internas como _README).
 const PUBLIC_KEYS = ['site', 'about', 'projects', 'updated_at', 'site_updated_at', 'home_updated_at'];
@@ -42,11 +42,7 @@ async function handleHistory(req, res) {
     if (!entry?.snapshot) {
       return res.status(404).json({ ok: false, message: 'Entrada no encontrada' });
     }
-    const current = await db.collection(COLLECTION).findOne({});
-    const result = await replaceFullContent(db, COLLECTION, {
-      ...entry.snapshot,
-      updated_at: current?.updated_at,
-    });
+    const result = await restoreHistoryEntry(db, COLLECTION, entry);
     return res.status(200).json({ ok: true, ...result });
   }
 
@@ -60,7 +56,7 @@ module.exports = async (req, res) => {
 
   try {
     if (req.query?.action === 'history') {
-      return handleHistory(req, res);
+      return await handleHistory(req, res);
     }
 
     if (req.method === 'GET') {

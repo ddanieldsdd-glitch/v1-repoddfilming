@@ -37,6 +37,10 @@ export const T = {
   },
   about: {
     title: { es: "Sobre mí", en: "About" },
+    news: { es: "News", en: "News" },
+    moreNews: { es: "Ver más", en: "See more" },
+    readMore: { es: "Leer más", en: "Read more" },
+    readLess: { es: "Leer menos", en: "Read less" },
   },
   contact: {
     title: { es: "Contacto", en: "Contact" },
@@ -44,6 +48,7 @@ export const T = {
       es: "Para nuevos proyectos, colaboraciones o referencias técnicas.",
       en: "For new projects, collaborations or technical references.",
     },
+    invite: { es: "Creemos algo juntos.", en: "Let’s create something together." },
     email: { es: "Correo", en: "Email" },
     phone: { es: "Teléfono", en: "Phone" },
     follow: { es: "Encuéntrame en", en: "Find me on" },

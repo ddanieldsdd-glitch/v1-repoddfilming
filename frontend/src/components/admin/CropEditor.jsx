@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   defaultHomeCrop,
   defaultWorkCrop,
@@ -28,6 +28,7 @@ export function CropEditor({
   const [panY, setPanY] = useState(0.5);
   const [zoom, setZoom] = useState(1);
   const [aspectId, setAspectId] = useState("native");
+  const drag = useRef(null);
 
   useEffect(() => {
     if (!imageUrl) return;
@@ -96,24 +97,64 @@ export function CropEditor({
     ? workCropFromPanZoom(panX, panY, zoom, dims.w, dims.h)
     : homeCropFromPanZoom(panX, panY, zoom, aspectWH || 1, dims.w, dims.h);
 
+  const pan = (x, y) => {
+    const nx = Math.min(1, Math.max(0, x));
+    const ny = Math.min(1, Math.max(0, y));
+    setPanX(nx);
+    setPanY(ny);
+    apply(nx, ny, zoom);
+  };
+  // La imagen sigue al ratón: mover la foto a la derecha enseña lo que hay a la izquierda.
+  const startDrag = (e) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    drag.current = { x: e.clientX, y: e.clientY, panX, panY, w: box.width, h: box.height };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const moveDrag = (e) => {
+    const d = drag.current;
+    if (!d) return;
+    const roomX = 1 - previewCrop.w;
+    const roomY = 1 - previewCrop.h;
+    pan(
+      roomX > 0.001 ? d.panX - ((e.clientX - d.x) / d.w) * (previewCrop.w / roomX) : d.panX,
+      roomY > 0.001 ? d.panY - ((e.clientY - d.y) / d.h) * (previewCrop.h / roomY) : d.panY,
+    );
+  };
+  const nudge = (e) => {
+    const step = { ArrowLeft: [-0.02, 0], ArrowRight: [0.02, 0], ArrowUp: [0, -0.02], ArrowDown: [0, 0.02] }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    pan(panX + step[0], panY + step[1]);
+  };
+
   return (
     <div className="space-y-3" data-testid={`crop-editor-${mode}`}>
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[10px] tracking-[0.22em] uppercase text-neutral-500">{label}</p>
+        <p className="text-[13px] text-neutral-300">{label}</p>
         <button
           type="button"
           onClick={reset}
-          className="text-[10px] tracking-[0.18em] uppercase text-neutral-400 hover:text-white transition"
+          className="text-[13px] text-neutral-400 hover:text-white transition"
         >
-          Reset
+          Centrar
         </button>
       </div>
-      <div className="relative aspect-video max-w-md rounded-lg overflow-hidden bg-black border border-white/10">
+      <div
+        role="application"
+        tabIndex={0}
+        aria-label="Arrastra la imagen para encuadrarla, o usa las flechas"
+        onPointerDown={startDrag}
+        onPointerMove={moveDrag}
+        onPointerUp={() => { drag.current = null; }}
+        onPointerCancel={() => { drag.current = null; }}
+        onKeyDown={nudge}
+        className="relative aspect-video max-w-xl cursor-move touch-none select-none overflow-hidden rounded-lg border border-white/10 bg-black outline-none focus-visible:ring-1 focus-visible:ring-white/60"
+      >
         <CropPreview imageUrl={imageUrl} crop={previewCrop} />
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-md">
         {mode === "free" && (
-          <label className="block text-[10px] text-neutral-500 uppercase tracking-wider">
+          <label className="block text-[13px] text-neutral-400">
             Proporción
             <select
               className="mt-1 w-full bg-black border border-white/15 rounded px-2 py-1.5 text-sm text-white"
@@ -129,50 +170,18 @@ export function CropEditor({
             </select>
           </label>
         )}
-        <label className="block text-[10px] text-neutral-500 uppercase tracking-wider">
-          Zoom
+        <label className="block text-[13px] text-neutral-400">
+          Acercar
           <input
             type="range"
-            min={0.15}
-            max={1}
+            min={0}
+            max={0.85}
             step={0.01}
-            value={zoom}
+            value={1 - zoom}
             onChange={(e) => {
-              const z = parseFloat(e.target.value);
+              const z = 1 - parseFloat(e.target.value);
               setZoom(z);
               apply(panX, panY, z);
-            }}
-            className="mt-1 w-full accent-white"
-          />
-        </label>
-        <label className="block text-[10px] text-neutral-500 uppercase tracking-wider">
-          Horizontal
-          <input
-            type="range"
-            min={0}
-            max={1}
-            step={0.01}
-            value={panX}
-            onChange={(e) => {
-              const v = parseFloat(e.target.value);
-              setPanX(v);
-              apply(v, panY, zoom);
-            }}
-            className="mt-1 w-full accent-white"
-          />
-        </label>
-        <label className="block text-[10px] text-neutral-500 uppercase tracking-wider">
-          Vertical
-          <input
-            type="range"
-            min={0}
-            max={1}
-            step={0.01}
-            value={panY}
-            onChange={(e) => {
-              const v = parseFloat(e.target.value);
-              setPanY(v);
-              apply(panX, v, zoom);
             }}
             className="mt-1 w-full accent-white"
           />
