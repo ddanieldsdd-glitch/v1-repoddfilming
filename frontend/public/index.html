@@ -83,7 +83,7 @@
             // Solo al entrar por el inicio, y nunca para buscadores. El aspecto lo elige el admin: viene en el
             // HTML del servidor o de la última visita, lo más reciente. /?intro=curtain permite verlo.
             (function (d) {
-                if (location.pathname !== "/" || /bot|crawl|spider|slurp|lighthouse|headless|facebookexternalhit|google-inspection|googleother/i.test(navigator.userAgent)) return;
+                if (!/^\/(en\/?)?$/.test(location.pathname) || /bot|crawl|spider|slurp|lighthouse|headless|facebookexternalhit|google-inspection|googleother/i.test(navigator.userAgent)) return;
                 var style = d.dataset.intro, saved = [];
                 try { saved = (localStorage.getItem("ddp_intro") || "").split("|"); } catch (e) {}
                 if (saved[0] && (saved[1] || "") >= (d.dataset.introAt || "")) style = saved[0];

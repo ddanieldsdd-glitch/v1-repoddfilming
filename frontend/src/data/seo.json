@@ -1,0 +1,38 @@
+{
+  "es": {
+    "job": "Director de Fotografía",
+    "site_name": "{name} — {job}",
+    "home": "{name} — {job} en Sevilla y Barcelona",
+    "about": "Sobre mí — {name}, {job} en Sevilla y Barcelona",
+    "contact": "Contacto — {name}, {job} en Sevilla y Barcelona",
+    "work": "Obra — {name}, {job}",
+    "showreel": "Showreel — {name}, {job}",
+    "category": "{category} — {name}, {job}",
+    "project": "{title} — {type} · Fotografía de {name}",
+    "project_untyped": "{title} — Fotografía de {name}",
+    "contact_desc": "Contacta con {name}, {job} en Sevilla y Barcelona, para cine, publicidad, documental y videoclips.",
+    "work_desc": "Obra seleccionada de {name}, {job} en Sevilla y Barcelona. Ficción, documental, publicidad y videoclips.",
+    "showreel_desc": "Showreel de {name}, {job} en Sevilla y Barcelona. Ficción, documental, publicidad y videoclips.",
+    "category_desc": "{category} con dirección de fotografía de {name}: {list}.",
+    "project_desc": "{title}, con dirección de fotografía de {name}.",
+    "logo_alt": "Logotipo DD de {name}, {job}"
+  },
+  "en": {
+    "job": "Cinematographer",
+    "site_name": "{name} — {job}",
+    "home": "{name} — {job} (DOP) in Seville & Barcelona",
+    "about": "About — {name}, {job} (DOP) in Seville & Barcelona",
+    "contact": "Contact — {name}, {job} (DOP) in Seville & Barcelona",
+    "work": "Work — {name}, {job} (DOP)",
+    "showreel": "Showreel — {name}, {job} (DOP)",
+    "category": "{category} — {name}, {job} (DOP)",
+    "project": "{title} — {type} · Cinematography by {name}",
+    "project_untyped": "{title} — Cinematography by {name}",
+    "contact_desc": "Get in touch with {name}, {job} and Director of Photography (DOP) in Seville and Barcelona, Spain, for films, commercials, documentaries and music videos.",
+    "work_desc": "Selected work by {name}, {job} and Director of Photography (DOP) in Seville and Barcelona, Spain. Fiction, documentary, commercials and music videos.",
+    "showreel_desc": "Showreel by {name}, {job} and Director of Photography (DOP) in Seville and Barcelona, Spain. Fiction, documentary, commercials and music videos.",
+    "category_desc": "{category} shot by {name}, {job} and Director of Photography: {list}.",
+    "project_desc": "{title}, cinematography by {name}.",
+    "logo_alt": "DD logo — {name}, {job}"
+  }
+}

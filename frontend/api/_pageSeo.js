@@ -4,6 +4,7 @@
  */
 
 const defaultContent = require('../src/data/content.json');
+const SEO = require('../src/data/seo.json');
 const { getPublishedProjects } = require('./_content');
 const { resolveProjectVideo, parseVideoUrl } = require('./_videoSeo');
 
@@ -18,18 +19,61 @@ const CATEGORIES = [
   { id: 'music-video', es: 'Videoclips', en: 'Music Videos' },
 ];
 
-const T = {
-  work: { title: { es: 'Obra seleccionada', en: 'Selected work' } },
-  about: { title: { es: 'Sobre mí', en: 'About' } },
-  contact: {
-    title: { es: 'Contacto', en: 'Contact' },
-    intro: {
-      es: 'Para nuevos proyectos, colaboraciones o referencias técnicas.',
-      en: 'For new projects, collaborations or technical references.',
+/** Textos del HTML estático en cada idioma. */
+const UI = {
+  es: {
+    home: 'Inicio', work: 'Obra', about: 'Sobre mí', contact: 'Contacto', allWork: 'Toda la obra', nav: 'Navegación principal', sections: 'Secciones',
+    press: 'Prensa y festivales', type: 'Tipo', year: 'Año', director: 'Dirección', company: 'Productora', dop: 'Dirección de fotografía',
+    camera: 'Cámara', lenses: 'Ópticas', ratio: 'Relación de aspecto', film: 'Película', emulsion: 'Emulsión', recording: 'Grabación', iso: 'ISO base', capture: 'Captura', team: 'Equipo',
+    links: { press: 'Prensa', festival: 'Festival', other: 'Enlace' },
+    roles: {
+      director: 'Dirección', producer: 'Producción', production_company: 'Productora', dop: 'Dirección de fotografía',
+      first_ac: '1er ayte. de cámara', second_ac: '2º ayte. de cámara', gaffer: 'Jefe de eléctricos', key_grip: 'Maquinista',
+      art: 'Dirección de arte', editor: 'Montaje', colorist: 'Color', sound: 'Sonido', location: 'Localización',
     },
   },
-  hero: { showreel: { es: 'Showreel', en: 'Showreel' } },
+  en: {
+    home: 'Home', work: 'Work', about: 'About', contact: 'Contact', allWork: 'All work', nav: 'Main navigation', sections: 'Sections',
+    press: 'Press & festivals', type: 'Type', year: 'Year', director: 'Director', company: 'Production company', dop: 'Cinematographer',
+    camera: 'Camera', lenses: 'Lenses', ratio: 'Aspect ratio', film: 'Film', emulsion: 'Film stock', recording: 'Recording', iso: 'Base ISO', capture: 'Capture', team: 'Crew',
+    links: { press: 'Press', festival: 'Festival', other: 'Link' },
+    roles: {
+      director: 'Director', producer: 'Producer', production_company: 'Production company', dop: 'Cinematographer',
+      first_ac: '1st AC', second_ac: '2nd AC', gaffer: 'Gaffer', key_grip: 'Key grip',
+      art: 'Art direction', editor: 'Editor', colorist: 'Colour', sound: 'Sound', location: 'Location',
+    },
+  },
 };
+
+/** "/en/about" → { lang: 'en', path: '/about' }. Igual que src/lib/locale.js. */
+function splitLocale(pathname) {
+  return /^\/en(\/|$)/.test(pathname)
+    ? { lang: 'en', path: pathname.slice(3) || '/' }
+    : { lang: 'es', path: pathname || '/' };
+}
+const localizedPath = (path, lang) => (lang === 'en' ? `/en${path === '/' ? '' : path}` : path);
+const pageUrl = (path, lang = 'es') => `${BASE_URL}${localizedPath(path, lang)}`;
+
+/** <link hreflang> que unen las dos versiones de una página. */
+const buildAlternateLinks = (path) =>
+  [['es', 'es'], ['en', 'en'], ['x-default', 'es']]
+    .map(([code, lang]) => `<link rel="alternate" hreflang="${code}" href="${esc(pageUrl(path, lang))}" />`)
+    .join('\n  ');
+
+/** Rellena una plantilla de data/seo.json (las mismas que usa src/lib/seo.js). */
+function fill(lang, key, content, vars = {}) {
+  const values = {
+    name: content?.site?.name || 'Dani Díaz',
+    job: tr(content?.site?.title, lang).trim() || SEO[lang].job,
+    ...vars,
+  };
+  return SEO[lang][key].replace(/\{(\w+)\}/g, (_, k) => values[k] ?? '');
+}
+
+function toDescription(text, max = 300) {
+  const flat = String(text || '').replace(/\s+/g, ' ').trim();
+  return flat.length <= max ? flat : `${flat.slice(0, max).replace(/\s+\S*$/, '')}…`;
+}
 
 function tr(obj, lang = 'es') {
   if (!obj) return '';
@@ -73,18 +117,8 @@ function getActiveCategories(projects = []) {
   );
 }
 
-function getSiteDescription(content) {
-  return (
-    content?.site?.meta_description?.es
-    || defaultContent.site?.meta_description?.es
-    || ''
-  );
-}
-
-function getSiteTitle(content) {
-  const name = content?.site?.name || 'Dani Díaz';
-  const title = content?.site?.title?.es || defaultContent.site?.title?.es || 'Director de Fotografía';
-  return `${name} — ${title}`;
+function getSiteDescription(content, lang = 'es') {
+  return tr(content?.site?.meta_description, lang) || tr(defaultContent.site?.meta_description, lang);
 }
 
 function getHomeShareImage(content) {
@@ -102,112 +136,116 @@ function getProjectShareImage(project) {
   return OG_LOGO;
 }
 
-function siteSections() {
+function siteSections(lang) {
+  const t = UI[lang];
   return [
-    { name: 'Obra', url: `${BASE_URL}/work` },
-    { name: 'Showreel', url: `${BASE_URL}/showreel` },
-    { name: 'Sobre mí', url: `${BASE_URL}/about` },
-    { name: 'Contacto', url: `${BASE_URL}/contact` },
+    { name: t.work, url: pageUrl('/work', lang) },
+    { name: 'Showreel', url: pageUrl('/showreel', lang) },
+    { name: t.about, url: pageUrl('/about', lang) },
+    { name: t.contact, url: pageUrl('/contact', lang) },
   ];
 }
 
-function buildStaticPageJsonLd(pathname, content) {
-  const meta = getPageMeta(pathname, content);
+/** Ficha profesional: quién es, a qué se dedica, dónde y sus perfiles. Va en todas las páginas. */
+function buildPersonJsonLd(content, lang = 'es') {
+  const site = content?.site || {};
+  const en = lang === 'en';
+  const profiles = ['instagram', 'vimeo', 'linkedin', 'imdb']
+    .map((k) => String(site.social?.[k] || '').trim())
+    .filter((u) => /^https?:\/\//i.test(u));
+  const graph = [
+    {
+      '@type': 'Person',
+      '@id': `${BASE_URL}/#person`,
+      name: site.name || 'Dani Díaz',
+      alternateName: 'Dani Díaz Sánchez',
+      jobTitle: en ? ['Cinematographer', 'Director of Photography', 'DOP'] : ['Director de Fotografía', 'DOP'],
+      description: getSiteDescription(content, lang),
+      image: 'https://res.cloudinary.com/dsphxo7mx/image/upload/v1777731173/7ae19329-a9ee-4ad6-85d3-b2b784c25d7f_bigjxi.jpg',
+      url: `${BASE_URL}/`,
+      email: site.social?.email || undefined,
+      workLocation: [
+        { '@type': 'City', name: en ? 'Seville' : 'Sevilla' },
+        { '@type': 'City', name: 'Barcelona' },
+      ],
+      alumniOf: {
+        '@type': 'CollegeOrUniversity',
+        name: 'ESCAC — Escola Superior de Cinema i Audiovisuals de Catalunya',
+        url: 'https://www.escac.es',
+      },
+      award: 'Premio FUGAZ — Mejor Cortometraje Breve (Origami, 2024)',
+      knowsAbout: en
+        ? ['Cinematography', 'Fiction', 'Documentary', 'Music videos', 'Commercials', '16mm film', '35mm film']
+        : ['Dirección de fotografía', 'Ficción', 'Documental', 'Videoclip', 'Publicidad', 'Cine en 16 mm', 'Cine en 35 mm'],
+      sameAs: profiles.length ? profiles : undefined,
+    },
+    {
+      '@type': 'WebSite',
+      '@id': `${BASE_URL}/#website`,
+      name: fill(lang, 'site_name', content),
+      url: `${BASE_URL}/`,
+      inLanguage: ['es', 'en'],
+      author: { '@id': `${BASE_URL}/#person` },
+    },
+  ];
+  return safeJson({ '@context': 'https://schema.org', '@graph': graph });
+}
+
+/** Los textos vienen del admin: un "</script>" dentro no debe cerrar la etiqueta. */
+const safeJson = (data) => JSON.stringify(data, null, 2).replace(/</g, '\\u003c');
+
+function buildStaticPageJsonLd(pathname, content, lang = 'es') {
+  const meta = getPageMeta(pathname, content, lang);
   if (!meta) return '';
   const graph = [
     {
-      '@type': 'WebPage',
+      '@type': pathname === '/about' ? 'ProfilePage' : 'WebPage',
       '@id': `${meta.url}#webpage`,
       url: meta.url,
       name: meta.title,
       description: meta.description,
-      inLanguage: 'es',
-      author: { '@id': 'https://ddanidiaz.com/#person' },
-      isPartOf: { '@id': 'https://ddanidiaz.com/#website' },
+      inLanguage: lang,
+      author: { '@id': `${BASE_URL}/#person` },
+      isPartOf: { '@id': `${BASE_URL}/#website` },
+      mainEntity: pathname === '/about' ? { '@id': `${BASE_URL}/#person` } : undefined,
     },
   ];
 
   if (pathname === '/') {
-    const sections = siteSections();
-    const projects = getPublishedProjects(content).map((p) => ({
-      name: p.title,
-      url: `${BASE_URL}/project/${p.slug}`,
-    }));
+    const list = (type, items) => items.map((item, i) => ({ '@type': type, position: i + 1, name: item.name, url: item.url }));
     graph.push({
       '@type': 'ItemList',
-      '@id': `${BASE_URL}/#navigation`,
-      name: 'Secciones',
-      itemListElement: sections.map((item, index) => ({
-        '@type': 'SiteNavigationElement',
-        position: index + 1,
-        name: item.name,
-        url: item.url,
-      })),
+      '@id': `${meta.url}#navigation`,
+      name: UI[lang].sections,
+      itemListElement: list('SiteNavigationElement', siteSections(lang)),
     });
     graph.push({
       '@type': 'ItemList',
-      '@id': `${BASE_URL}/#projects`,
-      name: 'Obra',
-      itemListElement: projects.map((item, index) => ({
-        '@type': 'ListItem',
-        position: index + 1,
-        name: item.name,
-        url: item.url,
-      })),
+      '@id': `${meta.url}#projects`,
+      name: UI[lang].work,
+      itemListElement: list('ListItem', getPublishedProjects(content).map((p) => ({ name: p.title, url: pageUrl(`/project/${p.slug}`, lang) }))),
     });
   }
 
-  return JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }, null, 2);
+  return safeJson({ '@context': 'https://schema.org', '@graph': graph });
 }
 
-/** Metadatos sin escapar (JSON-LD, etc.). */
-function getPageMeta(pathname, content) {
-  const name = content?.site?.name || 'Dani Díaz';
-  const siteDesc = getSiteDescription(content);
+/** Metadatos sin escapar (JSON-LD, etc.). `pathname` va sin el prefijo de idioma. */
+function getPageMeta(pathname, content, lang = 'es') {
+  const f = (key, vars) => fill(lang, key, content, vars);
+  const page = (title, description) => ({
+    title,
+    description,
+    url: pageUrl(pathname, lang),
+    image: getHomeShareImage(content),
+    ogType: 'website',
+    imageAlt: f('logo_alt'),
+  });
 
-  if (pathname === '/') {
-    return {
-      title: getSiteTitle(content),
-      description: siteDesc,
-      url: `${BASE_URL}/`,
-      image: getHomeShareImage(content),
-      ogType: 'website',
-      imageAlt: 'Logotipo DD de Dani Díaz, Director de Fotografía',
-    };
-  }
-
-  if (pathname === '/about') {
-    return {
-      title: `Sobre mí — ${name}`,
-      description: siteDesc,
-      url: `${BASE_URL}/about`,
-      image: getHomeShareImage(content),
-      ogType: 'website',
-      imageAlt: 'Logotipo DD de Dani Díaz, Director de Fotografía',
-    };
-  }
-
-  if (pathname === '/contact') {
-    return {
-      title: `Contacto — ${name}`,
-      description: tr(T.contact.intro),
-      url: `${BASE_URL}/contact`,
-      image: getHomeShareImage(content),
-      ogType: 'website',
-      imageAlt: 'Logotipo DD de Dani Díaz, Director de Fotografía',
-    };
-  }
-
-  if (pathname === '/work') {
-    return {
-      title: `Obra — ${name}`,
-      description: `Obra seleccionada de ${name}, Director de Fotografía. Ficción, documental, publicidad y videoclips.`,
-      url: `${BASE_URL}/work`,
-      image: getHomeShareImage(content),
-      ogType: 'website',
-      imageAlt: 'Logotipo DD de Dani Díaz, Director de Fotografía',
-    };
-  }
+  if (pathname === '/') return page(f('home'), getSiteDescription(content, lang));
+  if (pathname === '/about') return page(f('about'), toDescription(tr(content?.site?.about_short, lang)) || getSiteDescription(content, lang));
+  if (pathname === '/contact') return page(f('contact'), f('contact_desc'));
+  if (pathname === '/work') return page(f('work'), f('work_desc'));
 
   const catMatch = pathname.match(/^\/work\/([^/]+)$/);
   if (catMatch) {
@@ -215,23 +253,31 @@ function getPageMeta(pathname, content) {
     const cat = getActiveCategories(published).find((c) => c.id === catMatch[1]);
     // Categoría inexistente o vacía → sin SEO propio (og.js responde 404).
     if (!cat) return null;
-    const titles = published.filter((p) => p.category === cat.id).map((p) => p.title);
-    return {
-      title: `${cat.es} — ${name}`,
-      description: `${cat.es} con dirección de fotografía de ${name}: ${titles.join(', ')}.`,
-      url: `${BASE_URL}/work/${cat.id}`,
-      image: getHomeShareImage(content),
-      ogType: 'website',
-      imageAlt: 'Logotipo DD de Dani Díaz, Director de Fotografía',
-    };
+    const list = published.filter((p) => p.category === cat.id).map((p) => p.title).join(', ');
+    return page(f('category', { category: cat[lang] }), f('category_desc', { category: cat[lang], list }));
   }
 
   return null;
 }
 
+/** Título y descripción de un proyecto, sin escapar. */
+function getProjectMeta(project, content, lang = 'es') {
+  const type = tr(project.type, lang).trim();
+  return {
+    title: fill(lang, type ? 'project' : 'project_untyped', content, { title: project.title, type }),
+    description: toDescription(tr(project.synopsis, lang)) || fill(lang, 'project_desc', content, { title: project.title }),
+  };
+}
+
+/** Título y descripción del showreel, sin escapar. */
+const getShowreelMeta = (content, lang = 'es') => ({
+  title: fill(lang, 'showreel', content),
+  description: fill(lang, 'showreel_desc', content),
+});
+
 /** Datos OG escapados listos para inyectar en HTML. */
-function getPageSeoData(pathname, content) {
-  const meta = getPageMeta(pathname, content);
+function getPageSeoData(pathname, content, lang = 'es') {
+  const meta = getPageMeta(pathname, content, lang);
   if (!meta) return null;
   return {
     title: esc(meta.title),
@@ -244,13 +290,14 @@ function getPageSeoData(pathname, content) {
   };
 }
 
-function buildSiteNavHtml() {
-  return `<nav aria-label="Navegación principal" style="margin-top:2rem;font-size:14px;line-height:2">
-  <a href="${BASE_URL}/">Inicio</a> ·
-  <a href="${BASE_URL}/work">Obra</a> ·
-  <a href="${BASE_URL}/showreel">Showreel</a> ·
-  <a href="${BASE_URL}/about">Sobre mí</a> ·
-  <a href="${BASE_URL}/contact">Contacto</a>
+/** Menú y enlace a la misma página en el otro idioma. */
+function buildSiteNavHtml(pathname, lang) {
+  const t = UI[lang];
+  const link = (path, label) => `<a href="${pageUrl(path, lang)}">${label}</a>`;
+  const other = lang === 'en' ? 'es' : 'en';
+  return `<nav aria-label="${t.nav}" style="margin-top:2rem;font-size:14px;line-height:2">
+  ${[link('/', t.home), link('/work', t.work), link('/showreel', 'Showreel'), link('/about', t.about), link('/contact', t.contact)].join(' ·\n  ')} ·
+  <a href="${esc(pageUrl(pathname, other))}" hreflang="${other}" lang="${other}">${other === 'en' ? 'English' : 'Español'}</a>
 </nav>`;
 }
 
@@ -260,24 +307,17 @@ function buildWatchIframe(embedUrl, title) {
   return `<iframe src="${esc(embedUrl)}" title="${esc(title)}" width="960" height="540" style="width:100%;max-width:100%;aspect-ratio:16/9;border:0;display:block;min-height:360px;margin:1rem 0 1.5rem" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>`;
 }
 
-const CREDIT_ROLE_ES = {
-  director: 'Dirección', producer: 'Producción', production_company: 'Productora', dop: 'Dirección de fotografía',
-  first_ac: '1er ayte. de cámara', second_ac: '2º ayte. de cámara', gaffer: 'Jefe de eléctricos', key_grip: 'Maquinista',
-  art: 'Dirección de arte', editor: 'Montaje', colorist: 'Color', sound: 'Sonido', location: 'Localización',
-};
-const creditRoleEs = (c) => (c?.role === 'other' ? tr(c.label) || 'Equipo' : CREDIT_ROLE_ES[c?.role] || 'Equipo');
-
-const LINK_TYPE_ES = { press: 'Prensa', festival: 'Festival', other: 'Enlace' };
+const creditRole = (c, lang) => (c?.role === 'other' && tr(c.label, lang)) || UI[lang].roles[c?.role] || UI[lang].team;
 
 /** Prensa y festivales del proyecto: enlaces externos rastreables. */
-function buildProjectLinksHtml(project, site) {
+function buildProjectLinksHtml(project, site, lang) {
   const own = Array.isArray(project?.links) ? project.links : [];
   // Noticias de «Sobre mí» vinculadas a este proyecto (igual que getProjectLinks en la web).
   const key = (url) => String(url || '').trim().replace(/^https?:\/\/(www\.)?/i, '').replace(/\/+$/, '');
   const seen = new Set(own.map((l) => key(l?.url)));
   const linked = (Array.isArray(site?.news) ? site.news : [])
     .filter((n) => n?.project_slug && n.project_slug === project?.slug && tr(n.title) && !seen.has(key(n.url)))
-    .map((n) => ({ type: ['award', 'festival'].includes(n.kind) ? 'festival' : 'press', label: n.source || tr(n.title), url: n.url }));
+    .map((n) => ({ type: ['award', 'festival'].includes(n.kind) ? 'festival' : 'press', label: n.source || tr(n.title, lang), url: n.url }));
   const links = [...own, ...linked].filter(
     (l) => String(l?.label || '').trim() && /^https?:\/\//i.test(String(l?.url || '').trim()),
   );
@@ -285,34 +325,36 @@ function buildProjectLinksHtml(project, site) {
   const items = links
     .map(
       (l) =>
-        `<li>${esc(LINK_TYPE_ES[l.type] || LINK_TYPE_ES.other)}: <a href="${esc(l.url.trim())}" rel="noopener" style="color:#fff">${esc(l.label.trim())}</a></li>`,
+        `<li>${esc(UI[lang].links[l.type] || UI[lang].links.other)}: <a href="${esc(l.url.trim())}" rel="noopener" style="color:#fff">${esc(l.label.trim())}</a></li>`,
     )
     .join('');
-  return `<h2>Prensa y festivales</h2>\n  <ul>${items}</ul>`;
+  return `<h2>${esc(UI[lang].press)}</h2>\n  <ul>${items}</ul>`;
 }
 
-function buildStaticBodyHtml(pathname, content, embedHtml = '') {
+function buildStaticBodyHtml(pathname, content, embedHtml = '', lang = 'es') {
   const name = content?.site?.name || 'Dani Díaz';
-  const nav = buildSiteNavHtml();
+  const nav = buildSiteNavHtml(pathname, lang);
+  const t = UI[lang];
+  const f = (key, vars) => esc(fill(lang, key, content, vars));
 
   if (pathname === '/') {
     const projects = getPublishedProjects(content)
       .map(
         (p) =>
-          `<li><a href="${BASE_URL}/project/${esc(p.slug)}">${esc(p.title)}</a></li>`,
+          `<li><a href="${pageUrl(`/project/${esc(p.slug)}`, lang)}">${esc(p.title)}</a></li>`,
       )
       .join('\n');
     return `<main id="seo-static-content">
-  <h1>${esc(getSiteTitle(content))}</h1>
-  <p>${esc(getSiteDescription(content))}</p>
+  <h1>${f('home')}</h1>
+  <p>${esc(getSiteDescription(content, lang))}</p>
   ${nav}
-  <h2>Obra</h2>
+  <h2>${t.work}</h2>
   <ul>${projects}</ul>
 </main>`;
   }
 
   if (pathname === '/about') {
-    const paragraphs = String(tr(content.site?.about_short || defaultContent.site.about_short))
+    const paragraphs = String(tr(content.site?.about_short || defaultContent.site.about_short, lang))
       .split('\n')
       .filter(Boolean)
       .map((p) => `<p>${esc(p)}</p>`)
@@ -321,13 +363,13 @@ function buildStaticBodyHtml(pathname, content, embedHtml = '') {
       .filter((n) => tr(n?.title))
       .map((n) => {
         const title = /^https?:\/\//i.test(n.url || '')
-          ? `<a href="${esc(n.url)}" rel="noopener" style="color:#fff">${esc(tr(n.title))}</a>`
-          : esc(tr(n.title));
-        return `<li>${title}${n.source ? ` — ${esc(n.source)}` : ''}${tr(n.text) ? `<p>${esc(tr(n.text))}</p>` : ''}</li>`;
+          ? `<a href="${esc(n.url)}" rel="noopener" style="color:#fff">${esc(tr(n.title, lang))}</a>`
+          : esc(tr(n.title, lang));
+        return `<li>${title}${n.source ? ` — ${esc(n.source)}` : ''}${tr(n.text) ? `<p>${esc(tr(n.text, lang))}</p>` : ''}</li>`;
       })
       .join('');
     return `<main id="seo-static-content" style="max-width:720px;margin:2rem auto;padding:0 1.5rem;color:#fff;font-family:system-ui,sans-serif">
-  <h1>${esc(tr(T.about.title))} — ${esc(name)}</h1>
+  <h1>${f('about')}</h1>
   ${paragraphs}
   ${news ? `<h2>News</h2>\n  <ul>${news}</ul>` : ''}
   ${nav}
@@ -337,8 +379,8 @@ function buildStaticBodyHtml(pathname, content, embedHtml = '') {
   if (pathname === '/contact') {
     const email = content.site?.social?.email || 'ddfilming@gmail.com';
     return `<main id="seo-static-content" style="max-width:720px;margin:2rem auto;padding:0 1.5rem;color:#fff;font-family:system-ui,sans-serif">
-  <h1>${esc(tr(T.contact.title))} — ${esc(name)}</h1>
-  <p>${esc(tr(T.contact.intro))}</p>
+  <h1>${f('contact')}</h1>
+  <p>${f('contact_desc')}</p>
   <p><a href="mailto:${esc(email)}" style="color:#fff">${esc(email)}</a></p>
   ${nav}
 </main>`;
@@ -350,28 +392,26 @@ function buildStaticBodyHtml(pathname, content, embedHtml = '') {
     const filtered = catMatch
       ? published.filter((p) => p.category === catMatch[1])
       : published;
-    const heading = catMatch
-      ? getActiveCategories(published).find((c) => c.id === catMatch[1])?.es || tr(T.work.title)
-      : tr(T.work.title);
+    const cat = catMatch && getActiveCategories(published).find((c) => c.id === catMatch[1]);
+    const list = filtered.map((p) => p.title).join(', ');
+    const heading = cat ? f('category', { category: cat[lang] }) : f('work');
+    const intro = cat ? f('category_desc', { category: cat[lang], list }) : f('work_desc');
     const items = filtered
       .map(
         (p) =>
-          `<li><a href="${BASE_URL}/project/${esc(p.slug)}" style="color:#fff">${esc(p.title)}</a></li>`,
+          `<li><a href="${pageUrl(`/project/${esc(p.slug)}`, lang)}" style="color:#fff">${esc(p.title)}</a></li>`,
       )
       .join('\n');
-    const intro = catMatch
-      ? `${esc(heading)} con dirección de fotografía de ${esc(name)}.`
-      : `Proyectos de ${esc(name)}, Director de Fotografía.`;
     // Enlaces entre /work y cada categoría: cada página tiene su propio sitio en la estructura.
     const catLinks = getActiveCategories(published)
       .filter((c) => c.id !== catMatch?.[1])
-      .map((c) => `<a href="${BASE_URL}/work/${c.id}" style="color:#fff">${esc(c.es)}</a>`)
+      .map((c) => `<a href="${pageUrl(`/work/${c.id}`, lang)}" style="color:#fff">${esc(c[lang])}</a>`)
       .join(' · ');
     return `<main id="seo-static-content" style="max-width:720px;margin:2rem auto;padding:0 1.5rem;color:#fff;font-family:system-ui,sans-serif">
-  <h1>${esc(heading)} — ${esc(name)}</h1>
+  <h1>${heading}</h1>
   <p>${intro}</p>
   <ul>${items}</ul>
-  ${catLinks ? `<p>${catMatch ? `<a href="${BASE_URL}/work" style="color:#fff">Toda la obra</a> · ` : ''}${catLinks}</p>` : ''}
+  ${catLinks ? `<p>${catMatch ? `<a href="${pageUrl('/work', lang)}" style="color:#fff">${t.allWork}</a> · ` : ''}${catLinks}</p>` : ''}
   ${nav}
 </main>`;
   }
@@ -380,46 +420,46 @@ function buildStaticBodyHtml(pathname, content, embedHtml = '') {
   if (projectMatch) {
     const project = getPublishedProjects(content).find((p) => p.slug === projectMatch[1]);
     if (!project) return '';
-    const synopsis = project.synopsis?.es || project.synopsis?.en || '';
+    const synopsis = tr(project.synopsis, lang);
     const video = resolveProjectVideo(project);
     const videoBlock = video ? buildWatchIframe(video.embedUrl, project.title) : embedHtml;
-    const t = project.technical || {};
-    const usesFilm = t.medium === 'film' || t.medium === 'mixed';
-    const emulsions = usesFilm ? (t.emulsions || []).map((e) => String(e || '').trim()).filter(Boolean) : [];
+    const tech = project.technical || {};
+    const usesFilm = tech.medium === 'film' || tech.medium === 'mixed';
+    const emulsions = usesFilm ? (tech.emulsions || []).map((e) => String(e || '').trim()).filter(Boolean) : [];
     const facts = [
-      project.type && `Tipo: ${esc(tr(project.type))}`,
-      project.year && `Año: ${esc(project.year)}`,
-      project.director && `Dirección: ${esc(project.director)}`,
-      project.production_company && `Productora: ${esc(project.production_company)}`,
-      `Dirección de fotografía: ${esc(name)}`,
+      project.type && `${t.type}: ${esc(tr(project.type, lang).trim())}`,
+      project.year && `${t.year}: ${esc(project.year)}`,
+      project.director && `${t.director}: ${esc(project.director)}`,
+      project.production_company && `${t.company}: ${esc(project.production_company)}`,
+      `${t.dop}: ${esc(name)}`,
       ...(Array.isArray(project.credits) ? project.credits : [])
         .filter((c) => String(c?.name || '').trim())
-        .map((c) => `${esc(creditRoleEs(c))}: ${esc(c.name.trim())}`),
-      t.camera && `Cámara: ${esc(t.camera)}`,
-      t.lenses && `Ópticas: ${esc(t.lenses)}`,
-      t.aspect_ratio && `Relación de aspecto: ${esc(t.aspect_ratio)}`,
-      usesFilm && t.gauge && `Película: ${esc(t.gauge)}`,
-      emulsions.length && `Emulsión: ${esc(emulsions.join(', '))}`,
-      t.medium !== 'film' && (t.recording || t.log) &&
-        `Grabación: ${esc([t.recording, t.log].map((x) => String(x || '').trim()).filter(Boolean).join(' · '))}`,
-      t.medium !== 'film' && t.iso && `ISO base: ${esc(t.iso)}`,
-      !t.camera && project.format && `Captura: ${esc(tr(project.format))}`,
+        .map((c) => `${esc(creditRole(c, lang))}: ${esc(c.name.trim())}`),
+      tech.camera && `${t.camera}: ${esc(tech.camera)}`,
+      tech.lenses && `${t.lenses}: ${esc(tech.lenses)}`,
+      tech.aspect_ratio && `${t.ratio}: ${esc(tech.aspect_ratio)}`,
+      usesFilm && tech.gauge && `${t.film}: ${esc(tech.gauge)}`,
+      emulsions.length && `${t.emulsion}: ${esc(emulsions.join(', '))}`,
+      tech.medium !== 'film' && (tech.recording || tech.log) &&
+        `${t.recording}: ${esc([tech.recording, tech.log].map((x) => String(x || '').trim()).filter(Boolean).join(' · '))}`,
+      tech.medium !== 'film' && tech.iso && `${t.iso}: ${esc(tech.iso)}`,
+      !tech.camera && project.format && `${t.capture}: ${esc(tr(project.format, lang))}`,
     ].filter(Boolean);
     return `<main id="seo-static-content" style="max-width:960px;margin:2rem auto;padding:0 1.5rem;color:#fff;font-family:system-ui,sans-serif">
-  <h1>${esc(project.title)} — ${esc(name)}</h1>
+  <h1>${esc(getProjectMeta(project, content, lang).title)}</h1>
   ${videoBlock}
   <p>${esc(synopsis)}</p>
   <ul>${facts.map((f) => `<li>${f}</li>`).join('')}</ul>
-  ${buildProjectLinksHtml(project, content?.site)}
+  ${buildProjectLinksHtml(project, content?.site, lang)}
   ${nav}
 </main>`;
   }
 
   if (pathname === '/showreel') {
     return `<main id="seo-static-content" style="max-width:960px;margin:2rem auto;padding:0 1.5rem;color:#fff;font-family:system-ui,sans-serif">
-  <h1>Showreel — ${esc(name)}</h1>
+  <h1>${f('showreel')}</h1>
   ${buildWatchIframe(parseVideoUrl(content?.site?.showreel_url)?.embedUrl, `Showreel — ${name}`) || embedHtml}
-  <p>${esc(getSiteDescription(content))}</p>
+  <p>${esc(getSiteDescription(content, lang))}</p>
   ${nav}
 </main>`;
   }
@@ -429,7 +469,15 @@ function buildStaticBodyHtml(pathname, content, embedHtml = '') {
 
 module.exports = {
   BASE_URL,
+  esc,
+  splitLocale,
+  pageUrl,
+  fill,
+  buildAlternateLinks,
+  buildPersonJsonLd,
   getPageSeoData,
+  getProjectMeta,
+  getShowreelMeta,
   buildStaticBodyHtml,
   buildStaticPageJsonLd,
   getPublishedProjects,

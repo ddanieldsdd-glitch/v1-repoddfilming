@@ -14,7 +14,21 @@ const {
 } = require('./_videoSeo');
 const defaultContent = require('../src/data/content.json');
 
-const BASE_URL = 'https://ddanidiaz.com';
+const { BASE_URL, pageUrl } = require('./_pageSeo');
+
+/** Cada página sale dos veces, en español y en inglés, y cada una enlaza a la otra. */
+function withEnglish(entry) {
+  const path = entry.match(/<loc>([^<]*)<\/loc>/)[1].slice(BASE_URL.length);
+  const alternates = [['es', 'es'], ['en', 'en'], ['x-default', 'es']]
+    .map(([code, lang]) => `    <xhtml:link rel="alternate" hreflang="${code}" href="${pageUrl(path, lang)}"/>`)
+    .join('\n');
+  const es = entry.replace('</loc>', `</loc>\n${alternates}`);
+  // El vídeo se declara solo en la versión española: es el mismo.
+  const en = es
+    .replace(/<loc>[^<]*<\/loc>/, `<loc>${pageUrl(path, 'en')}</loc>`)
+    .replace(/\n?\s*<video:video>[\s\S]*?<\/video:video>/, '');
+  return `${es}\n${en}`;
+}
 
 // Cambios desde /admin: la CDN sirve el sitemap como mucho 1 h desfasado.
 const CACHE_CONTROL = 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400';
@@ -123,10 +137,9 @@ module.exports = async (req, res) => {
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset',
     '  xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"',
+    '  xmlns:xhtml="http://www.w3.org/1999/xhtml"',
     '  xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">',
-    ...staticUrls,
-    ...categoryUrls,
-    ...projectUrls,
+    ...[...staticUrls, ...categoryUrls, ...projectUrls].map(withEnglish),
     '</urlset>',
   ].join('\n');
 
