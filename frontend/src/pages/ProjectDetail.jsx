@@ -11,6 +11,7 @@ import { ImageLightbox } from "../components/ImageLightbox";
 import { useImageLightbox } from "../hooks/useImageLightbox";
 import { optimizeCloudinaryUrl, cloudinaryResponsive, IMG, STILL_PRESETS, COVER_PRESET, prefetchCloudinaryImages } from "../lib/cloudinary";
 import { getProjectVideoUrl, buildProjectVideoGraph } from "../lib/videoSeo";
+import { getAlternates } from "../lib/seo";
 import { getDetailRecognitions } from "../lib/recognitions";
 import { getProjectLinks, linkHost, linkTypeLabel } from "../lib/projectLinks";
 import { splitProjectCredits, getTechnicalNotes, getBrandLogos, getMobileCredits, getProjectBrands, sheetLabel } from "../lib/projectSheet";
@@ -289,7 +290,7 @@ export default function ProjectDetail() {
   useEffect(() => {
     if (!project) return undefined;
 
-    const pageUrl = `https://ddanidiaz.com/project/${project.slug}`;
+    const pageUrl = getAlternates(`/project/${project.slug}`)[lang];
     const scriptId = "project-jsonld";
     // Carga directa de la URL: api/og.js ya sirvió el JSON-LD con la fecha y
     // duración reales de Vimeo. No duplicarlo con datos distintos.
@@ -298,7 +299,7 @@ export default function ProjectDetail() {
     ).some((el) => el.id !== scriptId && el.textContent.includes(`${pageUrl}#webpage`));
     if (fromServer) return undefined;
 
-    const graph = buildProjectVideoGraph(project, pageUrl, content.site?.name || "Dani Díaz");
+    const graph = buildProjectVideoGraph(project, pageUrl, content.site?.name || "Dani Díaz", lang);
 
     document.getElementById(scriptId)?.remove();
 
@@ -309,7 +310,7 @@ export default function ProjectDetail() {
     document.head.appendChild(script);
 
     return () => document.getElementById(scriptId)?.remove();
-  }, [project, content.site?.name]);
+  }, [project, content.site?.name, lang]);
 
   const sameCatProjects = useMemo(() => {
     if (!project) return [];

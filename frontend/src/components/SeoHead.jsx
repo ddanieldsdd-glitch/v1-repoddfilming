@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { useContent, useLang } from "../lib/useContent";
-import { getPageSeo } from "../lib/seo";
+import { getAlternates, getPageSeo } from "../lib/seo";
 
 const setMeta = (key, value, property = false) => {
   if (!value) return;
@@ -24,6 +24,18 @@ const setCanonical = (href) => {
     document.head.appendChild(el);
   }
   el.setAttribute("href", href);
+};
+
+/** La misma página en el otro idioma. */
+const setAlternates = ({ es, en }) => {
+  document.querySelectorAll('link[rel="alternate"][hreflang]').forEach((el) => el.remove());
+  Object.entries({ es, en, "x-default": es }).forEach(([hreflang, href]) => {
+    const el = document.createElement("link");
+    el.rel = "alternate";
+    el.hreflang = hreflang;
+    el.href = href;
+    document.head.appendChild(el);
+  });
 };
 
 /** Sincroniza title, description, imagen social y canonical en cada ruta pública. */
@@ -61,6 +73,9 @@ export function SeoHead() {
     }
 
     setCanonical(canonical);
+    setAlternates(getAlternates(pathname));
+    setMeta("og:locale", lang === "en" ? "en_US" : "es_ES", true);
+    document.documentElement.lang = lang;
   }, [content, lang, pathname]);
 
   return null;

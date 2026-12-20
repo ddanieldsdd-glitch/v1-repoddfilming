@@ -68,9 +68,10 @@ export function getProjectVideoThumbnail(project, video) {
   return video?.defaultThumbnail || "";
 }
 
-export function buildProjectVideoGraph(project, pageUrl, siteName = "Dani Díaz") {
+export function buildProjectVideoGraph(project, pageUrl, siteName = "Dani Díaz", lang = "es") {
   const video = resolveProjectVideo(project);
   const description = (
+    project?.synopsis?.[lang] ||
     project?.synopsis?.es ||
     project?.synopsis?.en ||
     "Proyecto cinematográfico de Dani Díaz."
@@ -84,7 +85,7 @@ export function buildProjectVideoGraph(project, pageUrl, siteName = "Dani Díaz"
       url: pageUrl,
       name: `${project.title} — ${siteName}`,
       description,
-      inLanguage: ["es", "en"],
+      inLanguage: lang,
       author: { "@id": "https://ddanidiaz.com/#person" },
       ...(videoNodeId ? { mainEntity: { "@id": videoNodeId } } : {}),
     },

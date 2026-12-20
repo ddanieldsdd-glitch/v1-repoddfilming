@@ -5,7 +5,7 @@ import { useContent, useLang } from "../lib/useContent";
 import { T, tr } from "../lib/i18n";
 import { VideoPlayer } from "../components/VideoPlayer";
 import { getVimeoPosterUrl } from "../lib/vimeo";
-import { getSiteDescription } from "../lib/seo";
+import { getAlternates, getSiteDescription } from "../lib/seo";
 import { parseVideoUrl } from "../lib/videoSeo";
 import { getPlayer } from "../lib/videoStore";
 
@@ -85,29 +85,30 @@ export default function Showreel() {
     ).some((el) => el.id !== "showreel-jsonld" && el.textContent.includes("/showreel#video"));
     if (serverJsonLd) return undefined;
 
+    const pageUrl = getAlternates("/showreel")[lang];
     const thumb = poster || content.site?.logo_white || "";
     const jsonLd = {
       "@context": "https://schema.org",
       "@graph": [
         {
           "@type": "WebPage",
-          "@id": "https://ddanidiaz.com/showreel#webpage",
-          url: "https://ddanidiaz.com/showreel",
+          "@id": `${pageUrl}#webpage`,
+          url: pageUrl,
           name: title,
           description: getSiteDescription(content, lang) || description,
           inLanguage: lang,
-          mainEntity: { "@id": "https://ddanidiaz.com/showreel#video" },
+          mainEntity: { "@id": `${pageUrl}#video` },
         },
         {
           "@type": "VideoObject",
-          "@id": "https://ddanidiaz.com/showreel#video",
+          "@id": `${pageUrl}#video`,
           name: title,
           description,
           thumbnailUrl: thumb,
           contentUrl: watchVideo.contentUrl,
           embedUrl: watchVideo.embedUrl,
-          url: "https://ddanidiaz.com/showreel",
-          isPartOf: { "@id": "https://ddanidiaz.com/showreel#webpage" },
+          url: pageUrl,
+          isPartOf: { "@id": `${pageUrl}#webpage` },
           uploadDate: "2024-01-01T00:00:00+00:00",
         },
       ],

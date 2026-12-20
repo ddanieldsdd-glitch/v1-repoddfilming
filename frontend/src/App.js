@@ -5,6 +5,7 @@ import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/react";
 import { Toaster } from "sonner";
 import { useTheme } from "./lib/useTheme";
+import { useLang } from "./lib/useContent";
 import { Nav } from "./components/Nav";
 import { Footer } from "./components/Footer";
 import { SeoHead } from "./components/SeoHead";
@@ -44,14 +45,15 @@ const SpeedInsightsBridge = () => {
  */
 const GA4Tracker = () => {
   const { pathname } = useLocation();
+  const [lang] = useLang();
   useEffect(() => {
     if (typeof window.gtag !== "function") return;
     window.gtag("event", "page_view", {
-      page_path: pathname,
+      page_path: window.location.pathname,
       page_location: window.location.href,
       page_title: document.title,
     });
-  }, [pathname]);
+  }, [pathname, lang]);
   return null;
 };
 
@@ -95,8 +97,9 @@ function AppLayout() {
 }
 
 function App() {
+  const [lang] = useLang();
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={lang === "en" ? "/en" : "/"}>
       <AppLayout />
     </BrowserRouter>
   );

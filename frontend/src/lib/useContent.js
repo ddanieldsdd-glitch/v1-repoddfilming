@@ -1,10 +1,11 @@
-import { useEffect, useState, useCallback } from "react";
+import { startTransition, useEffect, useState } from "react";
 import {
   loadContent,
   fetchContent,
   saveContent,
   subscribeContent,
   getLang,
+  setLang,
 } from "./contentStore";
 
 export const useContent = () => {
@@ -41,12 +42,10 @@ export const useContent = () => {
 export const useLang = () => {
   const [lang, setLangState] = useState(getLang());
   useEffect(() => {
-    const handler = (e) => setLangState(e.detail);
+    // En transición, como el router: idioma y dirección cambian en el mismo pintado.
+    const handler = () => startTransition(() => setLangState(getLang()));
     window.addEventListener("ddp-lang-change", handler);
     return () => window.removeEventListener("ddp-lang-change", handler);
   }, []);
-  const set = useCallback((l) => {
-    import("./contentStore").then((m) => m.setLang(l));
-  }, []);
-  return [lang, set];
+  return [lang, setLang];
 };

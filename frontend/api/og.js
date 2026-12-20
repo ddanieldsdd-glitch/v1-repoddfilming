@@ -11,9 +11,21 @@
 
 const fs = require('fs');
 const path = require('path');
-const defaultContent = require('../src/data/content.json');
 const { getMergedContent, getPublishedProjects } = require('./_content');
-const { getPageSeoData, buildStaticBodyHtml, buildStaticPageJsonLd } = require('./_pageSeo');
+const {
+  BASE_URL,
+  esc,
+  splitLocale,
+  pageUrl,
+  fill,
+  buildAlternateLinks,
+  buildPersonJsonLd,
+  getPageSeoData,
+  getProjectMeta,
+  getShowreelMeta,
+  buildStaticBodyHtml,
+  buildStaticPageJsonLd,
+} = require('./_pageSeo');
 const {
   isVideoUrl,
   parseVideoUrl,
@@ -24,7 +36,6 @@ const {
   getVideoMeta,
 } = require('./_videoSeo');
 
-const BASE_URL = 'https://ddanidiaz.com';
 const OG_LOGO   = 'https://res.cloudinary.com/dsphxo7mx/image/upload/c_scale,w_700/q_auto,f_jpg/e_negate/c_pad,b_rgb:000000,w_1200,h_630,g_center/v1777731841/DD_BLANCO_l8xqal.png';
 
 function buildOgLogoUrl(logoUrl) {
@@ -117,14 +128,6 @@ async function getBaseHtml() {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function esc(str) {
-  return String(str || '')
-    .replace(/&/g, '&amp;')
-    .replace(/"/g, '&quot;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-}
-
 /**
  * Inserta transformaciones de Cloudinary en una URL de imagen para obtener
  * un recuadro de 1200×630 px óptimo para Open Graph.
@@ -174,29 +177,25 @@ function injectVideoEmbed(html, embedUrl, title) {
  * Genera el bloque JSON-LD (VideoObject + WebPage) para una página de proyecto.
  * Aplica automáticamente a cualquier proyecto con preview_url o cover de vídeo.
  */
-async function buildProjectJsonLd(project, pageUrl) {
+async function buildProjectJsonLd(project, url, lang) {
   const meta = await getVideoMeta(resolveProjectVideo(project));
-  return buildProjectVideoJsonLd(project, pageUrl, undefined, meta);
+  return buildProjectVideoJsonLd(project, url, undefined, meta, lang);
 }
 
-async function buildShowreelJsonLd(content, pageUrl) {
+async function buildShowreelJsonLd(content, url, lang) {
   const video = parseVideoUrl(content.site?.showreel_url);
-  const title = 'Showreel — Dani Díaz';
-  const description =
-    content.site?.meta_description?.es
-    || defaultContent.site?.meta_description?.es
-    || 'Showreel de Dani Díaz, Director de Fotografía.';
+  const { title, description } = getShowreelMeta(content, lang);
   const thumb = video?.defaultThumbnail || buildOgLogoUrl(content.site?.logo_white);
-  const videoNodeId = video ? `${pageUrl}#video` : undefined;
+  const videoNodeId = video ? `${url}#video` : undefined;
 
   const graph = [
     {
       '@type': 'WebPage',
-      '@id': `${pageUrl}#webpage`,
-      url: pageUrl,
+      '@id': `${url}#webpage`,
+      url,
       name: title,
       description,
-      inLanguage: ['es', 'en'],
+      inLanguage: lang,
       author: { '@id': 'https://ddanidiaz.com/#person' },
       mainEntity: videoNodeId ? { '@id': videoNodeId } : undefined,
     },
@@ -208,7 +207,7 @@ async function buildShowreelJsonLd(content, pageUrl) {
     const meta = await getVideoMeta(video);
     graph.push({
       '@type': 'VideoObject',
-      '@id': `${pageUrl}#video`,
+      '@id': `${url}#video`,
       name: title,
       description,
       thumbnailUrl: thumb,
@@ -216,24 +215,21 @@ async function buildShowreelJsonLd(content, pageUrl) {
       duration: toIsoDuration(meta?.duration),
       contentUrl: video.contentUrl,
       embedUrl: video.embedUrl,
-      url: pageUrl,
-      isPartOf: { '@id': `${pageUrl}#webpage` },
+      url,
+      isPartOf: { '@id': `${url}#webpage` },
     });
   }
 
   return JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }, (_, v) => v === undefined ? undefined : v, 2);
 }
 
-function buildShowreelOG(content) {
+function buildShowreelOG(content, lang) {
   const video = parseVideoUrl(content.site?.showreel_url);
-  const title = esc('Showreel — Dani Díaz');
-  const description = esc(
-    content.site?.meta_description?.es
-    || defaultContent.site?.meta_description?.es
-    || 'Showreel de Dani Díaz, Director de Fotografía.',
-  );
+  const meta = getShowreelMeta(content, lang);
+  const title = esc(meta.title);
+  const description = esc(meta.description);
   const image = video?.defaultThumbnail || buildOgLogoUrl(content.site?.logo_white);
-  const url = `${BASE_URL}/showreel`;
+  const url = pageUrl('/showreel', lang);
   return {
     title,
     description,
@@ -249,11 +245,10 @@ function buildShowreelOG(content) {
  * Construye los datos OG de un proyecto.
  * Prioridad de imagen: cover (si no es vídeo) → poster (cartel) → logo blanco.
  */
-function buildOGData(project) {
-  const title       = esc(`${project.title} — Dani Díaz`);
-  const description = esc(
-    project.synopsis?.es || project.synopsis?.en || 'Proyecto cinematográfico de Dani Díaz, Director de Fotografía.'
-  );
+function buildOGData(project, content, lang) {
+  const meta = getProjectMeta(project, content, lang);
+  const title = esc(meta.title);
+  const description = esc(meta.description);
 
   let image = OG_LOGO;
   const cover = project.cover && String(project.cover).trim();
@@ -266,7 +261,7 @@ function buildOGData(project) {
     }
   }
 
-  const url = `${BASE_URL}/project/${project.slug}`;
+  const url = pageUrl(`/project/${project.slug}`, lang);
   const video = resolveProjectVideo(project);
 
   return {
@@ -275,20 +270,20 @@ function buildOGData(project) {
     image,
     url,
     ogType: video ? 'video.other' : 'article',
-    imageAlt: esc(`${project.title} — Dani Díaz`),
+    imageAlt: title,
     embedUrl: video?.embedUrl || null,
   };
 }
 
 /** HTML estático para crawlers: OG tags + contenido rastreable + iframe de vídeo si aplica. */
 function buildBotHTML(
-  { title, description, image, url, ogType = 'article', imageAlt = title, embedUrl = null, bodyHtml = '' },
+  { title, description, image, url, ogType = 'article', imageAlt = title, embedUrl = null, bodyHtml = '', locale },
   jsonLd = '',
 ) {
   const favicon = `${BASE_URL}/favicon-light-32.png`;
   const mainContent = bodyHtml || buildVideoEmbedHtml(embedUrl, title);
   return `<!DOCTYPE html>
-<html lang="es">
+<html lang="${locale.lang}">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -297,10 +292,12 @@ function buildBotHTML(
   <meta name="description" content="${description}" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
   <link rel="canonical" href="${url}" />
+  ${locale.alternates}
   <link rel="icon" type="image/png" sizes="32x32" href="${favicon}" />
   ${jsonLd ? `<script type="application/ld+json">${jsonLd}</script>` : ''}
+  <script type="application/ld+json">${locale.person}</script>
   <meta property="og:type" content="${ogType}" />
-  <meta property="og:site_name" content="Dani Díaz — Director de Fotografía" />
+  <meta property="og:site_name" content="${locale.siteName}" />
   <meta property="og:title" content="${title}" />
   <meta property="og:description" content="${description}" />
   <meta property="og:image" content="${image}" />
@@ -308,7 +305,7 @@ function buildBotHTML(
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="${imageAlt}" />
   <meta property="og:url" content="${url}" />
-  <meta property="og:locale" content="es_ES" />
+  <meta property="og:locale" content="${locale.lang === 'en' ? 'en_US' : 'es_ES'}" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:site" content="@ddani_00" />
   <meta name="twitter:title" content="${title}" />
@@ -341,11 +338,12 @@ function showreelPrefetchHead(content) {
   <link rel="preconnect" href="https://f.vimeocdn.com" />`;
 }
 
-function injectOGTags(html, { title, description, image, url, ogType = 'article', imageAlt = title, embedUrl = null }, jsonLd = '', { bodyHtml = '', extraHead = '' } = {}) {
-  let out = html;
+function injectOGTags(html, { title, description, image, url, ogType = 'article', imageAlt = title, embedUrl = null, locale }, jsonLd = '', { bodyHtml = '', extraHead = '' } = {}) {
+  // Reemplazos con función: los textos del admin pueden llevar "$&".
+  let out = html.replace(/<html lang="\w+"/, () => `<html lang="${locale.lang}"`);
 
   // Reemplazar <title>
-  out = out.replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`);
+  out = out.replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`);
 
   // Eliminar meta tags OG/Twitter/description y canonical existentes
   out = out.replace(/<meta\s+(?:property="(?:og|twitter):[^"]*"|name="(?:twitter|description)[^"]*")[^>]*\/?>\s*/gi, '');
@@ -358,9 +356,10 @@ function injectOGTags(html, { title, description, image, url, ogType = 'article'
   const tags = `
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
   <link rel="canonical" href="${url}" />
+  ${locale.alternates}
   <meta name="description" content="${description}" />
   <meta property="og:type" content="${ogType}" />
-  <meta property="og:site_name" content="Dani Díaz — Director de Fotografía" />
+  <meta property="og:site_name" content="${locale.siteName}" />
   <meta property="og:title" content="${title}" />
   <meta property="og:description" content="${description}" />
   <meta property="og:image" content="${image}" />
@@ -368,18 +367,19 @@ function injectOGTags(html, { title, description, image, url, ogType = 'article'
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="${imageAlt}" />
   <meta property="og:url" content="${url}" />
-  <meta property="og:locale" content="es_ES" />
+  <meta property="og:locale" content="${locale.lang === 'en' ? 'en_US' : 'es_ES'}" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:site" content="@ddani_00" />
   <meta name="twitter:title" content="${title}" />
   <meta name="twitter:description" content="${description}" />
   <meta name="twitter:image" content="${image}" />
   <meta name="twitter:image:alt" content="${imageAlt}" />${buildVideoMetaTags(embedUrl)}
-  ${jsonLd ? `<script type="application/ld+json">${jsonLd}</script>` : ''}${extraHead}`;
+  ${jsonLd ? `<script type="application/ld+json">${jsonLd}</script>` : ''}
+  <script type="application/ld+json">${locale.person}</script>${extraHead}`;
 
-  out = out.replace('</head>', `${tags}\n</head>`);
+  out = out.replace('</head>', () => `${tags}\n</head>`);
   if (bodyHtml && out.includes('<div id="root">')) {
-    out = out.replace('<div id="root">', `${bodyHtml}\n<div id="root">`);
+    out = out.replace('<div id="root">', () => `${bodyHtml}\n<div id="root">`);
   } else if (!bodyHtml) {
     out = injectVideoEmbed(out, embedUrl, title);
   }
@@ -418,11 +418,17 @@ function withIntroStyle(html, content) {
   const style = ['logo', 'curtain', 'none'].includes(content?.site?.intro_style) ? content.site.intro_style : 'logo';
   const date = new Date(content?.site_updated_at || content?.updated_at || 0);
   const at = Number.isNaN(date.getTime()) ? '' : date.toISOString();
-  return html.replace('<html lang="es"', `<html lang="es" data-intro="${style}" data-intro-at="${at}"`);
+  return html.replace(/<html lang="\w+"/, (tag) => `${tag} data-intro="${style}" data-intro-at="${at}"`);
 }
 
-async function serveSeoPage(req, res, { ogData, jsonLd, pathname, content }) {
-  const bodyHtml = buildStaticBodyHtml(pathname, content);
+async function serveSeoPage(req, res, { ogData, jsonLd, pathname, content, lang }) {
+  const bodyHtml = buildStaticBodyHtml(pathname, content, '', lang);
+  ogData.locale = {
+    lang,
+    alternates: buildAlternateLinks(pathname),
+    siteName: esc(fill(lang, 'site_name', content)),
+    person: buildPersonJsonLd(content, lang),
+  };
   const extraHead = pathname === '/' ? showreelPrefetchHead(content) : '';
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -445,7 +451,7 @@ module.exports = async (req, res) => {
   // Vercel preserva el path original en req.url cuando reescribe a una función
   const { URL: NodeURL } = require('url');
   const parsed = new NodeURL(req.url, 'http://localhost');
-  const pathname = parsed.pathname;
+  const { lang, path: pathname } = splitLocale(parsed.pathname);
 
   // fetchSpaHtml pide "/" a la propia web: no volver a entrar en bucle.
   if (req.headers['user-agent'] === 'og-injector/1.0') {
@@ -455,20 +461,20 @@ module.exports = async (req, res) => {
   const content = await getMergedContent();
 
   if (pathname === '/showreel') {
-    const ogData = buildShowreelOG(content);
-    const jsonLd = await buildShowreelJsonLd(content, `${BASE_URL}/showreel`);
-    return serveSeoPage(req, res, { ogData, jsonLd, pathname, content });
+    const ogData = buildShowreelOG(content, lang);
+    const jsonLd = await buildShowreelJsonLd(content, pageUrl('/showreel', lang), lang);
+    return serveSeoPage(req, res, { ogData, jsonLd, pathname, content, lang });
   }
 
-  const staticSeo = getPageSeoData(pathname, content);
+  const staticSeo = getPageSeoData(pathname, content, lang);
   if (staticSeo) {
-    const jsonLd = buildStaticPageJsonLd(pathname, content);
-    return serveSeoPage(req, res, { ogData: staticSeo, jsonLd, pathname, content });
+    const jsonLd = buildStaticPageJsonLd(pathname, content, lang);
+    return serveSeoPage(req, res, { ogData: staticSeo, jsonLd, pathname, content, lang });
   }
 
   const projectMatch = pathname.match(/^\/project\/([^/?#]+)/);
   if (!projectMatch) {
-    return serveSpaShell(res, pathname);
+    return serveSpaShell(res, parsed.pathname);
   }
 
   const slug = decodeURIComponent(projectMatch[1]);
@@ -476,10 +482,10 @@ module.exports = async (req, res) => {
 
   // Proyecto no encontrado → devolver el SPA para que React muestre su 404
   if (!project) {
-    return serveSpaShell(res, pathname);
+    return serveSpaShell(res, parsed.pathname);
   }
 
-  const ogData = buildOGData(project);
-  const jsonLd = await buildProjectJsonLd(project, `${BASE_URL}/project/${project.slug}`);
-  return serveSeoPage(req, res, { ogData, jsonLd, pathname, content });
+  const ogData = buildOGData(project, content, lang);
+  const jsonLd = await buildProjectJsonLd(project, pageUrl(`/project/${project.slug}`, lang), lang);
+  return serveSeoPage(req, res, { ogData, jsonLd, pathname, content, lang });
 };

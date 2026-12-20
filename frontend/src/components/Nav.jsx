@@ -2,6 +2,7 @@ import { Link, NavLink, useLocation } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import { useContent, useLang } from "../lib/useContent";
 import { T, tr } from "../lib/i18n";
+import { localizedPath } from "../lib/locale";
 import { LogoMark } from "./LogoMark";
 import { showreelInNav } from "../lib/crop";
 
@@ -9,6 +10,17 @@ export const Nav = () => {
   const content = useContent();
   const [lang, setLang] = useLang();
   const location = useLocation();
+  // Enlaces de verdad, para que Google llegue a las dos versiones; al pulsar no se recarga.
+  const langLink = (to) => ({
+    href: localizedPath(location.pathname, to),
+    hrefLang: to,
+    "aria-current": lang === to ? "true" : undefined,
+    onClick: (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      setLang(to);
+    },
+  });
 
   const [overHero, setOverHero] = useState(true);
   const navRef = useRef(null);
@@ -123,25 +135,25 @@ export const Nav = () => {
 
           {/* Idioma — texto discreto */}
           <div className="ml-3 pl-4 border-l border-white/15 flex items-center gap-1.5 text-[11px] font-medium tracking-[0.16em] uppercase">
-            <button
+            <a
               data-testid="lang-es"
-              onClick={() => setLang("es")}
+              {...langLink("es")}
               className={`py-1 transition-colors duration-300 ${
                 lang === "es" ? "text-white" : "text-white/40 hover:text-white"
               }`}
             >
               ES
-            </button>
+            </a>
             <span className="text-white/25" aria-hidden="true">/</span>
-            <button
+            <a
               data-testid="lang-en"
-              onClick={() => setLang("en")}
+              {...langLink("en")}
               className={`py-1 transition-colors duration-300 ${
                 lang === "en" ? "text-white" : "text-white/40 hover:text-white"
               }`}
             >
               EN
-            </button>
+            </a>
           </div>
         </nav>
 
@@ -209,22 +221,22 @@ export const Nav = () => {
             </NavLink>
 
             <div className="mt-3 pt-4 border-t border-white/8 flex items-center gap-2">
-              <button
-                onClick={() => setLang("es")}
-                className={`flex-1 py-2 rounded-xl text-[11px] font-medium tracking-[0.16em] uppercase transition-all ${
+              <a
+                {...langLink("es")}
+                className={`flex-1 py-2 rounded-xl text-center text-[11px] font-medium tracking-[0.16em] uppercase transition-all ${
                   lang === "es" ? "bg-white/12 text-white" : "text-white/60 hover:bg-white/6 hover:text-white"
                 }`}
               >
                 ES
-              </button>
-              <button
-                onClick={() => setLang("en")}
-                className={`flex-1 py-2 rounded-xl text-[11px] font-medium tracking-[0.16em] uppercase transition-all ${
+              </a>
+              <a
+                {...langLink("en")}
+                className={`flex-1 py-2 rounded-xl text-center text-[11px] font-medium tracking-[0.16em] uppercase transition-all ${
                   lang === "en" ? "bg-white/12 text-white" : "text-white/60 hover:bg-white/6 hover:text-white"
                 }`}
               >
                 EN
-              </button>
+              </a>
             </div>
           </div>
         </div>

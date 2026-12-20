@@ -3,7 +3,6 @@ import { defaultWorkCrop } from "./crop";
 import { rememberIntro } from "./intro";
 
 const STORAGE_KEY = "ddp_content_v8";
-const LANG_KEY = "ddp_lang";
 const ADMIN_AUTH_KEY = "ddp_admin_auth";
 
 const listeners = new Set();
@@ -274,15 +273,7 @@ export const subscribeContent = (fn) => {
 export const getDefaultContent = () => defaultContent;
 
 // Language
-export const getLang = () => {
-  if (typeof window === "undefined") return "es";
-  return localStorage.getItem(LANG_KEY) || "es";
-};
-
-export const setLang = (lang) => {
-  localStorage.setItem(LANG_KEY, lang);
-  window.dispatchEvent(new CustomEvent("ddp-lang-change", { detail: lang }));
-};
+export { getLang, setLang } from "./locale";
 
 // Admin auth (session)
 export const isAdminAuthed = () =>

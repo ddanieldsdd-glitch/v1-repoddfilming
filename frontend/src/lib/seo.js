@@ -1,7 +1,9 @@
 import defaultContent from "../data/content.json";
-import { T, tr } from "./i18n";
+import SEO from "../data/seo.json";
+import { tr } from "./i18n";
+import { localizedPath } from "./locale";
 import { getActiveCategories } from "./contentStore";
-import { getHomeShareImage, getProjectShareImage, SITE_OG_LOGO } from "./ogShare";
+import { getHomeShareImage, getProjectShareImage } from "./ogShare";
 import { hasProjectWatchPage } from "./videoSeo";
 
 const BASE_URL = "https://ddanidiaz.com";
@@ -20,136 +22,60 @@ export function getSiteDescription(content, lang) {
   );
 }
 
-export function getSiteTitle(content, lang) {
-  const name = content?.site?.name || "Dani Díaz";
-  return `${name} — ${tr(content?.site?.title, lang)}`;
-}
+/** Rellena una plantilla de data/seo.json (las mismas que usa el servidor). */
+const fill = (lang, key, content, vars = {}) => {
+  const values = {
+    name: content?.site?.name || "Dani Díaz",
+    job: tr(content?.site?.title, lang).trim() || SEO[lang].job,
+    ...vars,
+  };
+  return SEO[lang][key].replace(/\{(\w+)\}/g, (_, k) => values[k] ?? "");
+};
 
-/** Meta por ruta para SeoHead. */
+/** Texto seguido y sin cortes de palabra, para la descripción. */
+export const toDescription = (text, max = 300) => {
+  const flat = String(text || "").replace(/\s+/g, " ").trim();
+  return flat.length <= max ? flat : `${flat.slice(0, max).replace(/\s+\S*$/, "")}…`;
+};
+
+export const getAlternates = (pathname) => ({
+  es: `${BASE_URL}${pathname}`,
+  en: `${BASE_URL}${localizedPath(pathname, "en")}`,
+});
+
+/** Meta por ruta para SeoHead. `pathname` va sin el prefijo de idioma. */
 export function getPageSeo(pathname, content, lang) {
-  const name = content?.site?.name || "Dani Díaz";
-  const siteDesc = getSiteDescription(content, lang);
-  const canonical = `${BASE_URL}${pathname === "/" ? "/" : pathname}`;
-  const logoAlt =
-    lang === "es"
-      ? "Logotipo DD de Dani Díaz, Director de Fotografía"
-      : "DD logo — Dani Díaz, Cinematographer";
-
-  const withImage = (base, image, imageAlt = logoAlt) => ({
-    ...base,
-    image,
-    imageAlt,
+  const f = (key, vars) => fill(lang, key, content, vars);
+  const page = (title, description, extra = {}) => ({
+    title,
+    description,
+    canonical: getAlternates(pathname)[lang],
+    ogType: "website",
+    image: getHomeShareImage(content),
+    imageAlt: f("logo_alt"),
+    ...extra,
   });
 
-  if (pathname === "/") {
-    return withImage(
-      {
-        title: getSiteTitle(content, "es"),
-        description: getSiteDescription(content, "es"),
-        canonical: `${BASE_URL}/`,
-        ogType: "website",
-      },
-      getHomeShareImage(content),
-      "Logotipo DD de Dani Díaz, Director de Fotografía",
-    );
+  const project = (content.projects || []).find((p) => p.slug === pathname.match(/^\/project\/([^/]+)/)?.[1]);
+  if (project) {
+    const type = tr(project.type, lang).trim();
+    const title = f(type ? "project" : "project_untyped", { title: project.title, type });
+    return page(title, toDescription(tr(project.synopsis, lang)) || f("project_desc", { title: project.title }), {
+      ogType: hasProjectWatchPage(project) ? "video.other" : "article",
+      image: getProjectShareImage(project),
+      imageAlt: title,
+    });
   }
 
-  const projectMatch = pathname.match(/^\/project\/([^/]+)/);
-  if (projectMatch) {
-    const project = (content.projects || []).find((p) => p.slug === projectMatch[1]);
-    if (project) {
-      const description =
-        tr(project.synopsis, lang) ||
-        (lang === "es"
-          ? `${project.title} — proyecto de ${name}, Director de Fotografía.`
-          : `${project.title} — project by ${name}, Cinematographer.`);
-      const hasVideo = hasProjectWatchPage(project);
-      return withImage(
-        {
-          title: `${project.title} — ${name}`,
-          description,
-          canonical: `${BASE_URL}/project/${project.slug}`,
-          ogType: hasVideo ? "video.other" : "article",
-        },
-        getProjectShareImage(project),
-        `${project.title} — ${name}`,
-      );
-    }
+  const category = getActiveCategories(content.projects || []).find((c) => c.id === pathname.match(/^\/work\/([^/]+)/)?.[1]);
+  if (category) {
+    const list = content.projects.filter((p) => p.category === category.id && p.published !== false).map((p) => p.title).join(", ");
+    return page(f("category", { category: category[lang] }), f("category_desc", { category: category[lang], list }));
   }
 
-  if (pathname === "/work" || pathname.startsWith("/work/")) {
-    const catMatch = pathname.match(/^\/work\/([^/]+)/);
-    let title = `${tr(T.nav.work, lang)} — ${name}`;
-    let description =
-      lang === "es"
-        ? `Obra seleccionada de ${name}, Director de Fotografía. Ficción, documental, publicidad y videoclips.`
-        : `Selected work by ${name}, Cinematographer. Fiction, documentary, commercials and music videos.`;
-    if (catMatch) {
-      const cat = getActiveCategories(content.projects || []).find((c) => c.id === catMatch[1]);
-      if (cat) {
-        title = `${cat[lang]} — ${name}`;
-        const titles = (content.projects || [])
-          .filter((p) => p.category === cat.id && p.published !== false)
-          .map((p) => p.title)
-          .join(", ");
-        description =
-          lang === "es"
-            ? `${cat.es} con dirección de fotografía de ${name}: ${titles}.`
-            : `${cat.en} shot by ${name}, Cinematographer: ${titles}.`;
-      }
-    }
-    return withImage(
-      {
-        title,
-        description,
-        canonical: `${BASE_URL}${pathname}`,
-        ogType: "website",
-      },
-      getHomeShareImage(content),
-    );
-  }
-
-  if (pathname === "/about") {
-    return withImage(
-      {
-        title: `${tr(T.nav.about, lang)} — ${name}`,
-        description: siteDesc,
-        canonical: `${BASE_URL}/about`,
-        ogType: "website",
-      },
-      getHomeShareImage(content),
-    );
-  }
-
-  if (pathname === "/contact") {
-    return withImage(
-      {
-        title: `${tr(T.nav.contact, lang)} — ${name}`,
-        description: tr(T.contact.intro, lang),
-        canonical: `${BASE_URL}/contact`,
-        ogType: "website",
-      },
-      getHomeShareImage(content),
-    );
-  }
-
-  if (pathname === "/showreel") {
-    return withImage(
-      {
-        title: `${tr(T.nav.showreel, lang)} — ${name}`,
-        description:
-          lang === "es"
-            ? `Showreel de ${name}, Director de Fotografía. Selección de trabajos en ficción, documental, publicidad y videoclips.`
-            : `Showreel by ${name}, Cinematographer. A selection of fiction, documentary, commercials and music videos.`,
-        canonical: `${BASE_URL}/showreel`,
-        ogType: "video.other",
-      },
-      getHomeShareImage(content),
-    );
-  }
-
-  return withImage(
-    { title: getSiteTitle(content, lang), description: siteDesc, canonical, ogType: "website" },
-    SITE_OG_LOGO,
-  );
+  if (pathname.startsWith("/work")) return page(f("work"), f("work_desc"));
+  if (pathname === "/about") return page(f("about"), toDescription(tr(content?.site?.about_short, lang)) || getSiteDescription(content, lang));
+  if (pathname === "/contact") return page(f("contact"), f("contact_desc"));
+  if (pathname === "/showreel") return page(f("showreel"), f("showreel_desc"), { ogType: "video.other" });
+  return page(f("home"), getSiteDescription(content, lang));
 }

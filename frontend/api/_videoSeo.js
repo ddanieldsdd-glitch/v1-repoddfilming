@@ -75,8 +75,8 @@ function getProjectVideoThumbnail(project, video) {
   return video?.defaultThumbnail || '';
 }
 
-function projectDescription(project, fallback = 'Proyecto cinematográfico de Dani Díaz.') {
-  return (project?.synopsis?.es || project?.synopsis?.en || fallback).slice(0, 500);
+function projectDescription(project, fallback = 'Proyecto cinematográfico de Dani Díaz.', lang = 'es') {
+  return (project?.synopsis?.[lang] || project?.synopsis?.es || project?.synopsis?.en || fallback).slice(0, 500);
 }
 
 /**
@@ -124,9 +124,9 @@ function toIsoDuration(seconds) {
 }
 
 /** Nodos WebPage + VideoObject para JSON-LD de un proyecto. */
-function buildProjectVideoGraph(project, pageUrl, siteName = 'Dani Díaz', meta = null) {
+function buildProjectVideoGraph(project, pageUrl, siteName = 'Dani Díaz', meta = null, lang = 'es') {
   const video = resolveProjectVideo(project);
-  const description = projectDescription(project);
+  const description = projectDescription(project, undefined, lang);
   const videoNodeId = video ? `${pageUrl}#video` : undefined;
 
   const graph = [
@@ -136,7 +136,7 @@ function buildProjectVideoGraph(project, pageUrl, siteName = 'Dani Díaz', meta 
       url: pageUrl,
       name: `${project.title} — ${siteName}`,
       description,
-      inLanguage: ['es', 'en'],
+      inLanguage: lang,
       author: { '@id': 'https://ddanidiaz.com/#person' },
       mainEntity: videoNodeId ? { '@id': videoNodeId } : undefined,
     },
@@ -167,8 +167,8 @@ function buildProjectVideoGraph(project, pageUrl, siteName = 'Dani Díaz', meta 
   return graph;
 }
 
-function buildProjectVideoJsonLd(project, pageUrl, siteName, meta = null) {
-  const graph = buildProjectVideoGraph(project, pageUrl, siteName, meta);
+function buildProjectVideoJsonLd(project, pageUrl, siteName, meta = null, lang = 'es') {
+  const graph = buildProjectVideoGraph(project, pageUrl, siteName, meta, lang);
   return JSON.stringify(
     { '@context': 'https://schema.org', '@graph': graph },
     (_, v) => (v === undefined ? undefined : v),
