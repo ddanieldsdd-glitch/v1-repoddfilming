@@ -115,13 +115,17 @@ code {
   will-change: transform;
 }
 
-@keyframes aboutFade {
+/* Raya de tiempo de la galería de «Sobre mí»: al llenarse, pasa a la foto siguiente. */
+@keyframes about-progress {
   from {
-    opacity: 0;
+    transform: scaleX(0);
   }
   to {
-    opacity: 1;
+    transform: scaleX(1);
   }
+}
+.about-progress {
+  animation: about-progress 6s linear both;
 }
 
 @keyframes film-grain-shift {
@@ -143,7 +147,8 @@ code {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .film-grain-bg {
+  .film-grain-bg,
+  .about-progress {
     animation: none;
   }
 }

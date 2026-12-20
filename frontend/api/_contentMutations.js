@@ -147,7 +147,7 @@ async function createProject(db, collectionName, body) {
 
   const now = nowIso();
   project.updated_at = now;
-  await recordHistory(db, { scope: 'project-create', snapshot: doc, extra: { projectId: project.id } });
+  await recordHistory(db, { scope: 'project-create', snapshot: doc, extra: { projectId: project.id, title: project.title || '' } });
   const position = body.position === 'end' ? 'end' : 'start';
   const projects = [...(doc.projects || [])];
   if (position === 'end') projects.push(project);
@@ -203,7 +203,7 @@ async function updateProject(db, collectionName, projectId, body) {
 
   const now = nowIso();
   project.updated_at = now;
-  await recordHistory(db, { scope: 'project', snapshot: current, extra: { projectId } });
+  await recordHistory(db, { scope: 'project', snapshot: current, extra: { projectId, title: current.title || '' } });
   const projects = [...doc.projects];
   projects[index] = project;
   const next = { ...doc, projects, updated_at: now };
@@ -235,7 +235,7 @@ async function deleteProject(db, collectionName, projectId, body) {
   assertVersion(body.updated_at ?? body.project?.updated_at, current.updated_at, 'Project');
 
   const now = nowIso();
-  await recordHistory(db, { scope: 'project-delete', snapshot: current, extra: { projectId } });
+  await recordHistory(db, { scope: 'project-delete', snapshot: current, extra: { projectId, title: current.title || '' } });
   const projects = (doc.projects || []).filter((item) => item.id !== projectId);
   const next = { ...doc, projects, updated_at: now };
 
@@ -409,6 +409,56 @@ async function replaceFullContent(db, collectionName, body) {
   return { updated_at: now, site_updated_at: payload.site_updated_at, home_updated_at: payload.home_updated_at };
 }
 
+const HOME_SITE_FIELDS = ['home_max', 'showreel_url', 'showreel_placement'];
+
+/**
+ * Contenido completo que resulta de recuperar una copia. Muchas copias guardan solo una parte
+ * (un proyecto, el sitio, la portada): se recoloca esa parte sobre lo que hay ahora.
+ */
+function mergeHistoryEntry(current, entry) {
+  const { scope, snapshot } = entry;
+  // Las versiones se renuevan para que otra pestaña abierta no pise lo recuperado.
+  const base = { ...current, site_updated_at: undefined, home_updated_at: undefined };
+  const projects = current?.projects || [];
+
+  if (scope === 'project' || scope === 'project-delete') {
+    const project = { ...snapshot, updated_at: undefined };
+    const exists = projects.some((item) => item.id === project.id);
+    return {
+      ...base,
+      projects: exists ? projects.map((item) => (item.id === project.id ? project : item)) : [project, ...projects],
+    };
+  }
+  if (scope === 'site') {
+    return { ...base, site: snapshot.site, about: snapshot.about };
+  }
+  if (scope === 'home') {
+    const before = new Map((snapshot.projects || []).map((item) => [item.id, item]));
+    const site = { ...current.site };
+    HOME_SITE_FIELDS.forEach((key) => { site[key] = snapshot.site?.[key]; });
+    return {
+      ...base,
+      site,
+      projects: projects.map((item) => {
+        const old = before.get(item.id);
+        if (!old) return item;
+        const next = { ...item };
+        HOME_LOCKED_FIELDS.forEach((key) => { next[key] = old[key]; });
+        return next;
+      }),
+    };
+  }
+  return { ...snapshot, site_updated_at: undefined, home_updated_at: undefined };
+}
+
+async function restoreHistoryEntry(db, collectionName, entry) {
+  const current = await readRawDocument(db, collectionName);
+  return replaceFullContent(db, collectionName, {
+    ...mergeHistoryEntry(current, entry),
+    updated_at: current?.updated_at,
+  });
+}
+
 function toHttpError(err) {
   const status = err.status || 500;
   // Los 5xx no deben filtrar detalles internos (Mongo, rutas…) al navegador.
@@ -439,6 +489,8 @@ module.exports = {
   updateSiteSection,
   updateHomeLayoutSection,
   replaceFullContent,
+  mergeHistoryEntry,
+  restoreHistoryEntry,
   validateProjectsUnique,
   toHttpError,
   HOME_LOCKED_FIELDS,

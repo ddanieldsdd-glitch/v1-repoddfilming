@@ -13,6 +13,45 @@
       "es": "«Good cinematography shouldn't be noticed at all.» — Roger Deakins",
       "en": "\"Good cinematography shouldn't be noticed at all.\" — Roger Deakins"
     },
+    "about_short": {
+      "es": "Director de Fotografía entre Sevilla y Barcelona, formado en la ESCAC. Trabajo en ficción, documental, videoclip y publicidad, en digital y en 16 y 35 mm.\nBusco imágenes cercanas y honestas, atentas a los rostros, los silencios y la luz.",
+      "en": "Cinematographer based between Seville and Barcelona, trained at ESCAC. I work across fiction, documentary, music videos and commercials, on digital and on 16 and 35mm.\nI look for intimate, honest images, attentive to faces, silences and light."
+    },
+    "news": [
+      {
+        "url": "https://www.dipujaen.es/noticias/detalles.html?t=El+corto+%E2%80%9CMuy+lejos%E2%80%9D%2C+de+%C3%81lvaro+Le%C3%B3n%2C+se+hace+con+el+primer+premio+del+XIV+Concurso+%E2%80%9CRodando+por+Ja%C3%A9n%E2%80%9D+de+Diputaci%C3%B3n&uid=29482191-b8cf-11f1-a62b-005056b0675f",
+        "title": {
+          "es": "«Muy Lejos», de Álvaro León, gana el primer premio del XIV Concurso «Rodando por Jaén»",
+          "en": "“Muy Lejos”, by Álvaro León, wins first prize at the 14th “Rodando por Jaén” competition"
+        },
+        "source": "Diputación de Jaén",
+        "kind": "award",
+        "year": "2026",
+        "image": "https://res.cloudinary.com/dsphxo7mx/image/upload/v1797443903/ddp-portfolio/muylejos/links/d8803f58e3209d7e.jpg"
+      },
+      {
+        "url": "https://www.premiosfugaz.com/origami-mejor-cortometraje-breve-de-los-premios-fugaz-2025-seleccionado-en-la-73a-edicion-del-festival-de-san-sebastian/",
+        "title": {
+          "es": "«Origami», mejor cortometraje breve de los Premios Fugaz 2025",
+          "en": "“Origami”, best micro-short at the 2025 Fugaz Awards"
+        },
+        "source": "Premios Fugaz",
+        "kind": "award",
+        "year": "2025",
+        "image": "https://res.cloudinary.com/dsphxo7mx/image/upload/v1797416783/ddp-portfolio/origami/links/8cf9a37e702cd01e.jpg"
+      },
+      {
+        "url": "https://www.sansebastianfestival.com/2025/secciones_y_peliculas/cortometrajes_loterias/7/733805/es",
+        "title": {
+          "es": "«Origami», en la 73ª edición del Festival de San Sebastián",
+          "en": "“Origami” at the 73rd San Sebastián Film Festival"
+        },
+        "source": "Festival de San Sebastián",
+        "kind": "festival",
+        "year": "2025",
+        "image": "https://res.cloudinary.com/dsphxo7mx/image/upload/v1797416689/ddp-portfolio/origami/links/d31439a494197042.jpg"
+      }
+    ],
     "showreel_url": "https://vimeo.com/1224960141",
     "showreel_placement": "both",
     "home_max": 12,

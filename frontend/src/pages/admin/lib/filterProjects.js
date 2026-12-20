@@ -29,14 +29,12 @@ export const filterProjects = (projects, { query = "", status = "all", category 
 export const canReorderProjects = ({ query = "", homeOnly = false, ratioOnly = false, sort = "position" } = {}) =>
   sort === "position" && !String(query || "").trim() && !homeOnly && !ratioOnly;
 
-/** Swap adjacent items in a visible subsequence; other slots stay put. */
-export const swapAdjacentInSubsequence = (projects, visibleIds, visibleIndex, dir) => {
-  const ids = (projects || []).map((project) => project.id);
-  const j = visibleIndex + dir;
-  if (visibleIndex < 0 || j < 0 || j >= visibleIds.length) return ids;
-  const nextVisible = [...visibleIds];
-  [nextVisible[visibleIndex], nextVisible[j]] = [nextVisible[j], nextVisible[visibleIndex]];
-  const queue = [...nextVisible];
-  const visibleSet = new Set(visibleIds);
-  return ids.map((id) => (visibleSet.has(id) ? queue.shift() : id));
+/** Lleva un elemento de una posición visible a otra; los que no se ven no se mueven de su hueco. */
+export const moveInSubsequence = (projects, visibleIds, from, to) => {
+  if (from < 0 || to < 0 || from >= visibleIds.length || to >= visibleIds.length) return (projects || []).map((p) => p.id);
+  const next = [...visibleIds];
+  const [id] = next.splice(from, 1);
+  next.splice(to, 0, id);
+  const visible = new Set(visibleIds);
+  return (projects || []).map((project) => (visible.has(project.id) ? next.shift() : project.id));
 };

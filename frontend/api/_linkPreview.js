@@ -104,16 +104,41 @@ function decodeEntities(str) {
     .replace(/&quot;/g, '"')
     .replace(/&#0?39;/g, "'")
     .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>');
+    .replace(/&gt;/g, '>')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&#(x?)([0-9a-f]+);/gi, (m, hex, n) => {
+      const code = parseInt(n, hex ? 16 : 10);
+      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : m;
+    });
+}
+
+function attr(tag, name) {
+  const m = tag.match(new RegExp(`(?:^|\\s)${name}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'));
+  return m ? decodeEntities(m[2] ?? m[3] ?? m[4] ?? '') : '';
+}
+
+/** Titular, medio y año de un artículo, para la sección de prensa. Lo que falte queda vacío. */
+function findArticleInfo(html, baseUrl) {
+  const metas = html.match(/<meta\b[^>]*>/gi) || [];
+  const meta = (...keys) => {
+    for (const key of keys) {
+      const tag = metas.find((t) => (attr(t, 'property') || attr(t, 'name')).toLowerCase() === key);
+      const content = tag && attr(tag, 'content').replace(/\s+/g, ' ').trim();
+      if (content) return content;
+    }
+    return '';
+  };
+  const titleTag = (html.match(/<title[^>]*>([^<]*)<\/title>/i) || [])[1] || '';
+  return {
+    title: (meta('og:title', 'twitter:title') || decodeEntities(titleTag).replace(/\s+/g, ' ').trim()).slice(0, 200),
+    source: (meta('og:site_name') || new URL(baseUrl).hostname.replace(/^www\./, '')).slice(0, 80),
+    year: (meta('article:published_time', 'date').match(/\b(?:19|20)\d{2}\b/) || [''])[0],
+  };
 }
 
 /** og:image → twitter:image → apple-touch-icon, resuelta como URL absoluta. */
 function findPreviewImage(html, baseUrl) {
   const metas = html.match(/<meta\b[^>]*>/gi) || [];
-  const attr = (tag, name) => {
-    const m = tag.match(new RegExp(`\\b${name}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'));
-    return m ? decodeEntities(m[2] ?? m[3] ?? m[4] ?? '') : '';
-  };
   const wanted = ['og:image:secure_url', 'og:image', 'og:image:url', 'twitter:image', 'twitter:image:src'];
   for (const key of wanted) {
     const tag = metas.find((t) => (attr(t, 'property') || attr(t, 'name')).toLowerCase() === key);
@@ -138,8 +163,11 @@ function findPreviewImage(html, baseUrl) {
   return null;
 }
 
-/** Sube la imagen remota a Cloudinary (firma de servidor), recortada a 16:9. */
-async function copyToCloudinary(imageUrl, folder) {
+const THUMB = 'c_fill,g_auto,w_640,h_360,q_auto:good,f_jpg';
+const ARTICLE = 'c_limit,w_1600,h_1600,q_auto:good,f_jpg';
+
+/** Sube la imagen remota a Cloudinary (firma de servidor). */
+async function copyToCloudinary(imageUrl, folder, transformation = THUMB) {
   const apiKey = process.env.CLOUDINARY_API_KEY;
   const apiSecret = process.env.CLOUDINARY_API_SECRET;
   if (!apiKey || !apiSecret) throw fail('Cloudinary no está configurado en el servidor', 500);
@@ -151,7 +179,7 @@ async function copyToCloudinary(imageUrl, folder) {
     folder,
     public_id: crypto.createHash('sha1').update(imageUrl).digest('hex').slice(0, 16),
     timestamp,
-    transformation: 'c_fill,g_auto,w_640,h_360,q_auto:good,f_jpg',
+    transformation,
   };
   const body = new URLSearchParams({ ...params, file: imageUrl, api_key: apiKey, signature: signParams(params, apiSecret) });
   const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`, { method: 'POST', body });
@@ -171,4 +199,13 @@ async function createLinkPreview({ url, folder }) {
   return copyToCloudinary(image, folder);
 }
 
-module.exports = { createLinkPreview, findPreviewImage, isPrivateIp };
+/** URL de un artículo → { title, source, year, image }. Sin foto (o si no se puede copiar), image = ''. */
+async function createArticlePreview({ url, folder }) {
+  const start = await assertPublicUrl(url);
+  const { html, finalUrl } = await fetchHtml(start);
+  const remote = findPreviewImage(html, finalUrl);
+  const image = remote ? await copyToCloudinary(remote, folder, ARTICLE).catch(() => '') : '';
+  return { ...findArticleInfo(html, finalUrl), image };
+}
+
+module.exports = { createArticlePreview, createLinkPreview, findArticleInfo, findPreviewImage, isPrivateIp };

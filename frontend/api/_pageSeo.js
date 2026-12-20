@@ -305,14 +305,24 @@ function buildStaticBodyHtml(pathname, content, embedHtml = '') {
   }
 
   if (pathname === '/about') {
-    const paragraphs = String(content.about?.es || defaultContent.about?.es || '')
+    const paragraphs = String(tr(content.site?.about_short || defaultContent.site.about_short))
       .split('\n')
       .filter(Boolean)
       .map((p) => `<p>${esc(p)}</p>`)
       .join('\n');
+    const news = (content.site?.news || defaultContent.site.news || [])
+      .filter((n) => tr(n?.title))
+      .map((n) => {
+        const title = /^https?:\/\//i.test(n.url || '')
+          ? `<a href="${esc(n.url)}" rel="noopener" style="color:#fff">${esc(tr(n.title))}</a>`
+          : esc(tr(n.title));
+        return `<li>${title}${n.source ? ` — ${esc(n.source)}` : ''}${tr(n.text) ? `<p>${esc(tr(n.text))}</p>` : ''}</li>`;
+      })
+      .join('');
     return `<main id="seo-static-content" style="max-width:720px;margin:2rem auto;padding:0 1.5rem;color:#fff;font-family:system-ui,sans-serif">
   <h1>${esc(tr(T.about.title))} — ${esc(name)}</h1>
   ${paragraphs}
+  ${news ? `<h2>News</h2>\n  <ul>${news}</ul>` : ''}
   ${nav}
 </main>`;
   }

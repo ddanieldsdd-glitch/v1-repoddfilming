@@ -1,4 +1,5 @@
 import { useEffect, useRef, useCallback, useState } from "react";
+import { Carousel } from "./Carousel";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
@@ -68,12 +69,12 @@ function LightboxImage({ src, closing, label, title, index, maxHeight, maxWidth 
       draggable={false}
       decoding="async"
       style={{ maxHeight, maxWidth }}
-      className={`block h-auto w-auto max-h-full max-w-full object-contain rounded-xl md:rounded-2xl shadow-[0_32px_120px_-24px_rgba(0,0,0,0.95)] ring-1 ring-white/10 cursor-default select-none transition-[opacity,transform,filter] duration-300 ${
+      className={`block h-auto w-auto max-h-full max-w-full object-contain rounded-lg md:rounded-xl select-none transition-[opacity,transform,filter] duration-300 ${
         hdReady ? "blur-0" : "blur-[0.4px]"
       } ${
         closing
           ? "opacity-0 scale-[0.97]"
-          : "opacity-100 scale-100 animate-[ddpFadeUp_320ms_ease-out_both]"
+          : "opacity-100 scale-100"
       }`}
     />
   );
@@ -90,7 +91,7 @@ export function ImageLightbox({
   title = "",
   lang = "es",
 }) {
-  const touchStartRef = useRef({ x: 0, y: 0 });
+  const thumbsRef = useRef(null);
 
   const count = images.length;
   const hasMultiple = count > 1;
@@ -112,21 +113,19 @@ export function ImageLightbox({
     goTo((index - 1 + count) % count);
   }, [count, goTo, index]);
 
-  const handleTouchStart = (e) => {
-    const touch = e.touches?.[0];
-    if (!touch) return;
-    touchStartRef.current = { x: touch.clientX, y: touch.clientY };
-  };
+  // La miniatura activa, siempre a la vista y centrada en la tira.
+  useEffect(() => {
+    if (!open) return;
+    const strip = thumbsRef.current;
+    const thumb = strip?.querySelector('[aria-current="true"]');
+    if (!thumb) return;
+    strip.scrollTo({ left: thumb.offsetLeft - (strip.clientWidth - thumb.offsetWidth) / 2, behavior: "smooth" });
+  }, [open, index]);
 
-  const handleTouchEnd = (e) => {
-    if (count <= 1) return;
-    const touch = e.changedTouches?.[0];
-    if (!touch) return;
-    const dx = touch.clientX - touchStartRef.current.x;
-    const dy = touch.clientY - touchStartRef.current.y;
-    if (Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
-    if (dx < 0) nextImage();
-    else prevImage();
+  /** Solo se montan la foto activa y sus vecinas: son las que se ven al arrastrar. */
+  const isNear = (i) => {
+    const gap = Math.abs(i - index);
+    return gap <= 1 || gap === count - 1;
   };
 
   useEffect(() => {
@@ -220,31 +219,39 @@ export function ImageLightbox({
         </div>
       </div>
 
-      {/* Imagen — clic en márgenes (letterbox) cierra; clic en la imagen no */}
-      <div
-        className="relative z-10 flex min-h-0 flex-1 items-center justify-center px-3 sm:px-6 md:px-14"
-        style={{
-          paddingTop: "4.5rem",
-          paddingBottom: hasMultiple ? "6.5rem" : "3rem",
-        }}
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-      >
-        <div
-          onClick={stop}
-          className="flex h-full max-h-full w-full max-w-full min-h-0 items-center justify-center"
-        >
-          <LightboxImage
-            src={currentSrc}
-            closing={closing}
-            label={label}
-            title={title}
-            index={index}
-            maxHeight={imageMaxHeight}
-            maxWidth={imageMaxWidth}
-          />
-        </div>
-      </div>
+      {/* Fotos: se arrastran de una a otra. Clic en los márgenes cierra; en la foto, no */}
+      <Carousel
+        items={images}
+        index={index}
+        onIndexChange={goTo}
+        loop={hasMultiple}
+        label={label || title}
+        testId="lightbox-track"
+        className="relative z-10 min-h-0 flex-1 animate-[ddpFadeUp_320ms_ease-out_both]"
+        trackClassName="h-full"
+        slideClassName="basis-full"
+        renderItem={(src, i) => (
+          <div
+            aria-hidden={i !== index}
+            className="flex h-full items-center justify-center px-3 sm:px-6 md:px-14"
+            style={{ paddingTop: "4.5rem", paddingBottom: hasMultiple ? "6.5rem" : "3rem" }}
+          >
+            {isNear(i) && (
+              <div onClick={stop}>
+                <LightboxImage
+                  src={src}
+                  closing={closing}
+                  label={label}
+                  title={title}
+                  index={i}
+                  maxHeight={imageMaxHeight}
+                  maxWidth={imageMaxWidth}
+                />
+              </div>
+            )}
+          </div>
+        )}
+      />
 
       {/* Navegación */}
       {hasMultiple && (
@@ -279,9 +286,11 @@ export function ImageLightbox({
         <div className="absolute bottom-0 left-0 right-0 z-20">
           <div className="pt-6 pb-5 bg-gradient-to-t from-black/95 via-black/65 to-transparent">
             <div
-              className="flex justify-center gap-1.5 overflow-x-auto px-4 image-lightbox__thumbs"
+              ref={thumbsRef}
+              className="relative overflow-x-auto image-lightbox__thumbs"
               style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
             >
+              <div className="mx-auto flex w-max gap-1.5 px-4 py-1">
               {images.map((src, i) => (
                 <button
                   key={`${src}-${i}`}
@@ -302,6 +311,7 @@ export function ImageLightbox({
                   <img src={thumbSrc(src)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                 </button>
               ))}
+              </div>
             </div>
           </div>
         </div>

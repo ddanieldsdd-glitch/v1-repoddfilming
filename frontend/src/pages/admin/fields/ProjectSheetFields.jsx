@@ -1,9 +1,9 @@
+import { Eye, EyeOff } from "lucide-react";
 import { CREDIT_ROLES, GAUGES, MEDIUMS, emptyCredit, emulsionsForGauge, isCreditFolded, withEssentialCredits } from "../../../lib/projectSheet";
 import { Field } from "./Field";
-import { inputCls, textareaCls } from "../styles";
-
-const smallBtn =
-  "border border-white/15 px-2 py-1 text-[10px] uppercase tracking-[0.18em] text-neutral-400 hover:text-white hover:border-white/40 disabled:opacity-30 disabled:hover:text-neutral-400 disabled:hover:border-white/15";
+import { RemoveButton } from "./RemoveButton";
+import { Sortable, moveItem } from "../Sortable";
+import { btnCls, hintCls, iconBtnCls, inputCls, textareaCls } from "../styles";
 
 const RATIOS = ["1.33:1", "1.66:1", "1.85:1", "2:1", "2.39:1", "2.76:1", "1.78:1 (16:9)", "4:5", "9:16"];
 
@@ -11,22 +11,22 @@ const RATIOS = ["1.33:1", "1.66:1", "1.85:1", "2:1", "2.39:1", "2.76:1", "1.78:1
 export const CreditsField = ({ items = [], onChange }) => {
   const list = Array.isArray(items) ? items : [];
   const set = (i, patch) => onChange(list.map((item, idx) => (idx === i ? { ...item, ...patch } : item)));
-  const move = (i, dir) => {
-    const j = i + dir;
-    if (j < 0 || j >= list.length) return;
-    const next = [...list];
-    [next[i], next[j]] = [next[j], next[i]];
-    onChange(next);
-  };
 
   return (
     <div className="md:col-span-2 space-y-3" data-testid="admin-credits">
-      <p className="text-[11px] text-neutral-500">
-        Una fila por persona. Si varias comparten función (p. ej. dos en Producción) se agrupan solas en la web. Dirección y Productora ya salen de «Básico»; añádelas aquí solo si quieres más de una.
-        En ordenador, si hay más de seis créditos, salen los marcados «A la vista» y el resto se abre con «Ver más». En el móvil salen solo dirección y producción, y el resto se abre con «Ver más».
+      <p className={hintCls}>
+        Una fila por persona. Si varias comparten función (p. ej. dos en Producción) se agrupan solas en la web. Dirección y Productora ya salen de «Datos»; añádelas aquí solo si quieres más de una.
+        En ordenador, si hay más de seis créditos, salen los que tienen el ojo abierto y el resto se abre con «Ver más». En el móvil salen solo dirección y producción, y el resto se abre con «Ver más».
       </p>
-      {list.map((item, i) => (
-        <div key={i} className="grid grid-cols-1 md:grid-cols-[200px_1fr_auto] gap-3 items-start">
+      <Sortable
+        items={list}
+        onMove={(from, to) => onChange(moveItem(list, from, to))}
+        className="space-y-2"
+        itemClassName="rounded-md bg-black"
+        renderItem={(item, i, handle) => (
+        <div className="flex items-start gap-1">
+          {handle}
+          <div className="grid min-w-0 flex-1 grid-cols-1 gap-2 md:grid-cols-[200px_1fr] md:gap-3">
           <div className="space-y-2">
             <select aria-label="Función" className={inputCls} value={item.role || "other"} onChange={(e) => set(i, { role: e.target.value })}>
               {CREDIT_ROLES.map((r) => (
@@ -41,27 +41,26 @@ export const CreditsField = ({ items = [], onChange }) => {
             )}
           </div>
           <input aria-label="Nombre" className={inputCls} placeholder={item.role === "location" ? "p. ej. Córdoba, España" : "Nombre y apellidos"} value={item.name || ""} onChange={(e) => set(i, { name: e.target.value })} />
-          <div className="flex flex-wrap gap-1.5">
-            <button
-              type="button"
-              className={`${smallBtn} w-[92px] ${isCreditFolded(item) ? "" : "!text-white !border-white/40"}`}
-              onClick={() => set(i, { more: !isCreditFolded(item) })}
-              aria-pressed={!isCreditFolded(item)}
-              title="A la vista o dentro de «Ver más»"
-              data-testid={`admin-credit-visible-${i}`}
-            >
-              {isCreditFolded(item) ? "En ver más" : "A la vista"}
-            </button>
-            <button type="button" className={smallBtn} onClick={() => move(i, -1)} disabled={i === 0} aria-label="Subir">↑</button>
-            <button type="button" className={smallBtn} onClick={() => move(i, 1)} disabled={i === list.length - 1} aria-label="Bajar">↓</button>
-            <button type="button" className={smallBtn} onClick={() => onChange(list.filter((_, idx) => idx !== i))} aria-label="Quitar">✕</button>
           </div>
+          <button
+            type="button"
+            className={`${iconBtnCls} ${isCreditFolded(item) ? "!text-neutral-500" : "!text-neutral-200"}`}
+            onClick={() => set(i, { more: !isCreditFolded(item) })}
+            aria-pressed={!isCreditFolded(item)}
+            aria-label={isCreditFolded(item) ? "Dentro de «Ver más». Pulsa para ponerlo a la vista" : "A la vista. Pulsa para pasarlo a «Ver más»"}
+            title={isCreditFolded(item) ? "Dentro de «Ver más»" : "A la vista"}
+            data-testid={`admin-credit-visible-${i}`}
+          >
+            {isCreditFolded(item) ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+          </button>
+          <RemoveButton label="Quitar crédito" onClick={() => onChange(list.filter((_, idx) => idx !== i))} />
         </div>
-      ))}
+        )}
+      />
       <button
         type="button"
         data-testid="admin-add-credit"
-        className="border border-white/20 px-3 py-1.5 text-[10px] uppercase tracking-[0.18em] hover:border-white/50"
+        className={btnCls}
         onClick={() => onChange([...list, emptyCredit()])}
       >
         + Añadir crédito
@@ -69,7 +68,7 @@ export const CreditsField = ({ items = [], onChange }) => {
       {withEssentialCredits(list).length > list.length && (
         <button
           type="button"
-          className="ml-2 border border-white/10 px-3 py-1.5 text-[10px] uppercase tracking-[0.18em] text-neutral-400 hover:text-white hover:border-white/40"
+          className={`${btnCls} ml-2`}
           onClick={() => onChange(withEssentialCredits(list))}
         >
           + Puestos esenciales
@@ -145,7 +144,7 @@ export const TechnicalNotesField = ({ value = {}, onChange }) => {
                             : [...emulsions.map((e) => e.trim()).filter(Boolean), stock],
                         })
                       }
-                      className={`border px-2 py-1 text-[11px] transition ${
+                      className={`border px-2 py-1 text-[13px] transition ${
                         on ? "border-[#F6B21B] text-[#F6B21B]" : "border-white/15 text-neutral-400 hover:text-white hover:border-white/40"
                       }`}
                     >
@@ -163,7 +162,7 @@ export const TechnicalNotesField = ({ value = {}, onChange }) => {
               onChange={(e) => set({ emulsions: e.target.value.split("\n") })}
               onBlur={(e) => set({ emulsions: e.target.value.split("\n").map((x) => x.trim()).filter(Boolean) })}
             />
-            <span className="mt-1 block text-[11px] text-neutral-500">
+            <span className="mt-1 block text-[13px] text-neutral-500">
               Los botones son las emulsiones Kodak que existen en {t.gauge || "cada formato"}, con su código correcto. Para otra (Fuji, ORWO…) escríbela con marca, nombre y código.
             </span>
           </Field>

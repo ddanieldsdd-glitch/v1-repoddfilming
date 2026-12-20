@@ -2,10 +2,9 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { LINK_TYPES, emptyProjectLink, linkTypeLabel } from "../../../lib/projectLinks";
 import { LinkStyleField } from "./LinkStyleField";
-import { inputCls } from "../styles";
-
-const smallBtn =
-  "border border-white/15 px-2 py-1 text-[10px] uppercase tracking-[0.18em] text-neutral-400 hover:text-white hover:border-white/40 disabled:opacity-30 disabled:hover:text-neutral-400 disabled:hover:border-white/15";
+import { RemoveButton } from "./RemoveButton";
+import { Sortable, moveItem } from "../Sortable";
+import { btnCls, hintCls, inputCls } from "../styles";
 
 async function fetchLinkPreview(url, projectSlug) {
   const res = await fetch("/api/link-preview", {
@@ -26,13 +25,6 @@ export const ProjectLinksField = ({ items = [], onChange, errors = {}, projectSl
   const set = (i, patch) => onChange(list.map((item, idx) => (idx === i ? { ...item, ...patch } : item)));
   const setRef = useRef(set);
   setRef.current = set;
-  const move = (i, dir) => {
-    const j = i + dir;
-    if (j < 0 || j >= list.length) return;
-    const next = [...list];
-    [next[i], next[j]] = [next[j], next[i]];
-    onChange(next);
-  };
 
   const grabPreview = async (i) => {
     const url = String(list[i]?.url || "").trim();
@@ -59,13 +51,23 @@ export const ProjectLinksField = ({ items = [], onChange, errors = {}, projectSl
 
   return (
     <div className="space-y-3" data-testid="admin-project-links">
-      <p className="text-[11px] text-neutral-500">
+      <p className={hintCls}>
         Artículos de revistas, selecciones en festivales, entrevistas… Se muestran en la ficha como botones con una miniatura de la web. «Sacar imagen de la web» toma la imagen de vista previa de esa página; si no tiene, sube una a mano.
       </p>
 
-      {list.map((item, i) => (
-        <div key={i} className="border border-white/10 p-3 space-y-3">
-          <div className="grid grid-cols-1 md:grid-cols-[140px_1fr_1fr_auto] gap-3 items-start">
+      <Sortable
+        items={list}
+        onMove={(from, to) => onChange(moveItem(list, from, to))}
+        className="space-y-4"
+        itemClassName="rounded-lg border border-white/10 bg-[#0a0a0a] p-4"
+        renderItem={(item, i, handle) => (
+          <div className="space-y-4">
+          <div className="flex items-center gap-2">
+            {handle}
+            <span className="min-w-0 truncate text-[14px] text-white">{item.label || "Enlace nuevo"}</span>
+            <RemoveButton label="Quitar enlace" className="ml-auto" onClick={() => onChange(list.filter((_, idx) => idx !== i))} />
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-[150px_1fr_1fr] gap-3 items-start">
             <select
               aria-label="Tipo de enlace"
               className={inputCls}
@@ -85,7 +87,7 @@ export const ProjectLinksField = ({ items = [], onChange, errors = {}, projectSl
                 onChange={(e) => set(i, { label: e.target.value })}
               />
               {errors[`links.${i}.label`] && (
-                <p className="mt-1 text-[11px] text-amber-400">{errors[`links.${i}.label`]}</p>
+                <p className="mt-1 text-[13px] text-amber-400">{errors[`links.${i}.label`]}</p>
               )}
             </div>
             <div>
@@ -97,13 +99,8 @@ export const ProjectLinksField = ({ items = [], onChange, errors = {}, projectSl
                 onChange={(e) => set(i, { url: e.target.value.trim() })}
               />
               {errors[`links.${i}.url`] && (
-                <p className="mt-1 text-[11px] text-amber-400">{errors[`links.${i}.url`]}</p>
+                <p className="mt-1 text-[13px] text-amber-400">{errors[`links.${i}.url`]}</p>
               )}
-            </div>
-            <div className="flex gap-1.5">
-              <button type="button" className={smallBtn} onClick={() => move(i, -1)} disabled={i === 0} aria-label="Subir">↑</button>
-              <button type="button" className={smallBtn} onClick={() => move(i, 1)} disabled={i === list.length - 1} aria-label="Bajar">↓</button>
-              <button type="button" className={smallBtn} onClick={() => onChange(list.filter((_, idx) => idx !== i))} aria-label="Quitar enlace">✕</button>
             </div>
           </div>
 
@@ -118,20 +115,21 @@ export const ProjectLinksField = ({ items = [], onChange, errors = {}, projectSl
             />
             <button
               type="button"
-              className="border border-white/20 px-3 py-2 text-[10px] uppercase tracking-[0.18em] hover:border-white/50 disabled:opacity-40 justify-self-start"
+              className={btnCls}
               onClick={() => grabPreview(i)}
               disabled={loadingIndex !== null}
             >
               {loadingIndex === i ? "Buscando…" : "Sacar imagen de la web"}
             </button>
           </div>
-        </div>
-      ))}
+          </div>
+        )}
+      />
 
       <button
         type="button"
         data-testid="admin-add-link"
-        className="border border-white/20 px-3 py-1.5 text-[10px] uppercase tracking-[0.18em] hover:border-white/50"
+        className={btnCls}
         onClick={() => onChange([...list, emptyProjectLink()])}
       >
         + Añadir enlace

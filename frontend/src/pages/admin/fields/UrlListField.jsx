@@ -2,6 +2,7 @@ import { MediaUrlList } from "../MediaUrlList";
 
 export const UrlListField = ({
   label,
+  hint,
   urls,
   onChange,
   projectSlug,
@@ -12,6 +13,7 @@ export const UrlListField = ({
 }) => (
   <MediaUrlList
     label={label}
+    hint={hint}
     items={urls || []}
     onChange={onChange}
     projectSlug={projectSlug}

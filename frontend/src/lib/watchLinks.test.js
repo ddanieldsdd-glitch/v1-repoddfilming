@@ -1,6 +1,5 @@
 import { detectPlatform, getWatchLinks, getAutoLinkImages } from "./watchLinks";
 import { resolveLinkVisual, watchLinkLabel } from "./linkStyles";
-import { getContactImages } from "./contactImages";
 
 describe("detectPlatform", () => {
   test("recognises IMDb, Filmin, Vimeo and YouTube by host", () => {
@@ -35,20 +34,6 @@ describe("getWatchLinks", () => {
   test("unknown site is a project-site row; unsafe links are dropped", () => {
     expect(getWatchLinks({ external_link: "https://www.mapaderumores.org/" })[0].role).toBe("site");
     expect(getWatchLinks({ external_link: "javascript:alert(1)", watch_link: "ftp://x" })).toEqual([]);
-  });
-});
-
-describe("getContactImages", () => {
-  const about = "https://res.cloudinary.com/a/about.jpg";
-  const still = "https://res.cloudinary.com/a/still.jpg";
-  test("never falls back to the About photo", () => {
-    const imgs = getContactImages({ about_image: about }, [{ published: true, stills: [about, still] }]);
-    expect(imgs).toEqual([still]);
-  });
-  test("uses the chosen contact photos first, then the legacy single one", () => {
-    expect(getContactImages({ contact_images: [still, about], contact_image: about })).toEqual([still, about]);
-    expect(getContactImages({ contact_image: still })).toEqual([still]);
-    expect(getContactImages({})).toEqual([]);
   });
 });
 

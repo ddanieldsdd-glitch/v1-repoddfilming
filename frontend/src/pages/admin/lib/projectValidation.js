@@ -43,6 +43,13 @@ export function validateSite(site = {}) {
     const url = String(b?.logo || "").trim();
     if (url && !/^https?:\/\//i.test(url)) errors[`brand_logos.${i}.logo`] = "El logo debe ser un enlace https://";
   });
+  (Array.isArray(site.news) ? site.news : []).forEach((n, i) => {
+    const url = String(n?.url || "").trim();
+    const title = String(n?.title?.es || "").trim();
+    if (!url && !title) return; // fila vacía: no se pinta
+    if (url && !/^https?:\/\//i.test(url)) errors[`news.${i}.url`] = "El enlace debe empezar por https://";
+    if (!title) errors[`news.${i}.title`] = "Pon el titular o rellénalo desde el enlace: sin él no sale en la web";
+  });
   (Array.isArray(site.collaborators) ? site.collaborators : []).forEach((c, i) => {
     const url = String(c?.url || "").trim();
     if (url && !/^https?:\/\//i.test(url)) errors[`collaborators.${i}.url`] = "La web debe empezar por https://";

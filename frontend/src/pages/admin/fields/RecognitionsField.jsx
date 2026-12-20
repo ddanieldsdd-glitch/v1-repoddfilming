@@ -5,7 +5,8 @@ export const RecognitionsField = ({ items, onChange, projectSlug, onUploadStart 
   const list = normalizeRecognitions(items);
   return (
     <MediaUrlList
-      label="Reconocimientos / premios"
+      label="Laureles y premios"
+      hint="Marca dónde quieres que se vea cada uno, además de en la ficha."
       items={list}
       onChange={onChange}
       getUrl={(item) => item.url}
@@ -16,9 +17,9 @@ export const RecognitionsField = ({ items, onChange, projectSlug, onUploadStart 
       previewFit="contain"
       previewBg="bg-black"
       renderExtras={(item, i) => (
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {["showOnHome", "showOnWork"].map((key) => (
-            <label key={key} className="flex items-center gap-1 text-[9px] uppercase tracking-[0.1em] text-neutral-500">
+            <label key={key} className="flex items-center gap-1 text-[13px] text-neutral-500">
               <input
                 type="checkbox"
                 checked={item[key]}
@@ -27,7 +28,7 @@ export const RecognitionsField = ({ items, onChange, projectSlug, onUploadStart 
                   onChange(list.map((entry, idx) => (idx === i ? { ...entry, [key]: !entry[key] } : entry)))
                 }
               />
-              {key === "showOnHome" ? "Home" : "Work"}
+              {key === "showOnHome" ? "Portada" : "Obra"}
             </label>
           ))}
         </div>

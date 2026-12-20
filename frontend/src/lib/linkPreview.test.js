@@ -1,4 +1,4 @@
-const { findPreviewImage, isPrivateIp } = require('../../api/_linkPreview');
+const { findArticleInfo, findPreviewImage, isPrivateIp } = require('../../api/_linkPreview');
 
 describe('findPreviewImage', () => {
   const base = new URL('https://revista.com/articulo/1');
@@ -15,6 +15,20 @@ describe('findPreviewImage', () => {
 
   it('returns null when the page has no preview image', () => {
     expect(findPreviewImage('<title>Sin imagen</title>', base)).toBeNull();
+  });
+});
+
+describe('findArticleInfo', () => {
+  const base = new URL('https://www.revista.com/articulo/1');
+
+  it('reads headline, outlet and year, decoding entities', () => {
+    const html =
+      '<meta property="og:title" content=" &#8216;Origami&#8217;, mejor  corto"><meta property="og:site_name" content="Los Fugaz"><meta property="article:published_time" content="2025-09-23T13:39:32+01:00">';
+    expect(findArticleInfo(html, base)).toEqual({ title: '‘Origami’, mejor corto', source: 'Los Fugaz', year: '2025' });
+  });
+
+  it('falls back to the page title and the host name', () => {
+    expect(findArticleInfo('<title>Hola &amp; adiós</title>', base)).toEqual({ title: 'Hola & adiós', source: 'revista.com', year: '' });
   });
 });
 

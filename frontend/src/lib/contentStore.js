@@ -1,5 +1,6 @@
 ﻿import defaultContent from "../data/content.json";
 import { defaultWorkCrop } from "./crop";
+import { rememberIntro } from "./intro";
 
 const STORAGE_KEY = "ddp_content_v8";
 const LANG_KEY = "ddp_lang";
@@ -125,6 +126,7 @@ export const fetchContent = () => {
 // Update localStorage cache and notify all subscribers (local only, no server write)
 export const saveContent = (next) => {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  rememberIntro(next);
   listeners.forEach((fn) => fn(next));
 };
 

@@ -22,7 +22,7 @@ export function ImageDropZone({
   children,
   onFiles,
   disabled = false,
-  disabledMessage = "Define el slug del proyecto antes de subir imágenes",
+  disabledMessage = "Pon primero el título del proyecto",
   uploading = false,
   multiple = false,
   className = "",
@@ -116,14 +116,14 @@ export function ImageDropZone({
       {children}
 
       {!compact && !disabled && (
-        <p className="text-[9px] text-neutral-600 mt-2 pointer-events-none select-none">
-          Arrastra imágenes aquí · clic para enfocar y pegar (⌘V)
+        <p className="text-[12px] text-neutral-500 mt-3 pointer-events-none select-none">
+          {multiple ? "Arrastra aquí tus imágenes, o haz clic en este recuadro y pégalas (⌘V)" : "O arrástrala aquí"}
         </p>
       )}
 
       {dragOver && !disabled && (
         <div className="absolute inset-0 z-10 flex items-center justify-center rounded-md bg-black/75 border-2 border-white/40 pointer-events-none">
-          <span className="text-[11px] tracking-[0.2em] uppercase text-white">
+          <span className="text-[14px] text-white">
             Soltar imagen{multiple ? "es" : ""}
           </span>
         </div>
@@ -131,7 +131,7 @@ export function ImageDropZone({
 
       {uploading && (
         <div className="absolute inset-0 z-20 flex items-center justify-center rounded-md bg-black/80 pointer-events-none">
-          <span className="text-[11px] tracking-[0.2em] uppercase text-white/90">
+          <span className="text-[14px] text-white/90">
             Subiendo…
           </span>
         </div>

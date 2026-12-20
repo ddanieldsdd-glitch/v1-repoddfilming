@@ -1,26 +1,18 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { uploadImageFile, cloudinaryFolderHint } from "../../lib/uploadImage";
+import { ImagePlus, X } from "lucide-react";
+import { uploadImageFile } from "../../lib/uploadImage";
+import { optimizeCloudinaryUrl } from "../../lib/cloudinary";
 import { ImageDropZone, handleTextareaImagePaste } from "../../components/admin/ImageDropZone";
-import { textareaCls, uploadBtnCls } from "./styles";
+import { Sortable, moveItem } from "./Sortable";
+import { btnCls, textareaCls } from "./styles";
 
-export const MediaListItem = ({ previewUrl, previewFit = "cover", previewBg = "bg-neutral-800", children }) => (
-  <li className="flex items-center gap-2 bg-white/5 border border-white/8 px-2 py-1.5 rounded">
-    <div className={`shrink-0 w-12 h-8 ${previewBg} rounded overflow-hidden`}>
-      {previewUrl && (
-        <img
-          src={previewUrl}
-          alt=""
-          className={`w-full h-full ${previewFit === "contain" ? "object-contain p-0.5" : "object-cover"}`}
-        />
-      )}
-    </div>
-    {children}
-  </li>
-);
+const NO_SLUG = "Pon primero el título del proyecto";
 
+/** Varias imágenes en cuadrícula: se suben de golpe, se ordenan arrastrando y se quitan con la X. */
 export const MediaUrlList = ({
   label,
+  hint,
   items,
   onChange,
   getUrl = (item) => (typeof item === "string" ? item : item.url),
@@ -30,17 +22,18 @@ export const MediaUrlList = ({
   assetType,
   onUploadStart,
   previewFit = "cover",
-  previewBg = "bg-neutral-800",
+  previewBg = "bg-neutral-900",
 }) => {
   const [input, setInput] = useState("");
-  const [uploading, setUploading] = useState(false);
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [progress, setProgress] = useState(null); // { done, total }
   const fileRef = useRef(null);
   const canUpload = !!assetType && (assetType === "site" || !!projectSlug);
   const list = items || [];
 
   const commitRef = useRef(null);
   commitRef.current = (urls) => {
-    let next = [...list];
+    const next = [...list];
     urls.forEach((url) => {
       if (!url) return;
       if (next.some((item) => getUrl(item) === url)) return;
@@ -49,102 +42,114 @@ export const MediaUrlList = ({
     onChange(next);
   };
 
-  const remove = (i) => onChange(list.filter((_, idx) => idx !== i));
-  const move = (i, dir) => {
-    const j = i + dir;
-    if (j < 0 || j >= list.length) return;
-    const next = [...list];
-    [next[i], next[j]] = [next[j], next[i]];
-    onChange(next);
-  };
-
   const handleUpload = async (files) => {
     const fileArray = Array.isArray(files) ? files : Array.from(files || []);
-    if (!canUpload || !fileArray.length) {
-      if (!projectSlug && assetType !== "site") toast.error("Define el slug del proyecto antes de subir imágenes");
+    if (!fileArray.length) return;
+    if (!canUpload) {
+      toast.error(NO_SLUG);
       return;
     }
     onUploadStart?.();
-    setUploading(true);
+    const urls = [];
+    setProgress({ done: 0, total: fileArray.length });
     try {
-      const urls = [];
       for (const file of fileArray) {
         urls.push(await uploadImageFile(file, { projectSlug, assetType }));
+        setProgress({ done: urls.length, total: fileArray.length });
       }
-      commitRef.current(urls); // sobre la lista actual, no la de antes de subir
       toast.success(urls.length === 1 ? "Imagen subida" : `${urls.length} imágenes subidas`);
     } catch (err) {
       toast.error(err.message || "Error al subir");
     } finally {
-      setUploading(false);
+      if (urls.length) commitRef.current(urls); // sobre la lista actual, y sin perder las que sí han subido
+      setProgress(null);
       if (fileRef.current) fileRef.current.value = "";
     }
   };
 
   return (
-    <ImageDropZone onFiles={handleUpload} disabled={!canUpload} uploading={uploading} multiple className="p-3">
-      <div>
-        <span className="block text-[10px] tracking-[0.28em] uppercase text-neutral-400 mb-2">
+    <div className="md:col-span-2">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-[15px] text-white">
           {label}
-          {list.length > 0 && (
-            <span className="ml-2 text-neutral-600 normal-case tracking-normal">· {list.length}</span>
-          )}
-        </span>
-        {list.length > 0 && (
-          <ul className="mb-3 space-y-1.5 max-h-80 overflow-y-auto pr-1">
-            {list.map((item, i) => {
-              const url = getUrl(item);
-              return (
-                <MediaListItem key={url + i} previewUrl={url} previewFit={previewFit} previewBg={previewBg}>
-                  <span className="flex-1 text-[11px] text-neutral-500 truncate font-mono min-w-0">{url}</span>
-                  {renderExtras?.(item, i)}
-                  <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="px-1 text-neutral-400" aria-label="Subir">↑</button>
-                  <button type="button" onClick={() => move(i, 1)} disabled={i === list.length - 1} className="px-1 text-neutral-400" aria-label="Bajar">↓</button>
-                  <button type="button" onClick={() => remove(i)} className="px-1 text-red-400" aria-label="Eliminar">✕</button>
-                </MediaListItem>
-              );
-            })}
-          </ul>
-        )}
-        <div className="flex gap-2 items-start">
+          {list.length > 0 && <span className="ml-2 text-[13px] text-neutral-500">{list.length}</span>}
+        </p>
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={() => setPasteOpen((v) => !v)} aria-expanded={pasteOpen} className="px-2 py-2 text-[13px] text-neutral-400 transition-colors hover:text-white">
+            Pegar enlaces
+          </button>
+          <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" aria-label={`Subir ${label}`} onChange={(e) => handleUpload(e.target.files)} />
+          <button type="button" onClick={() => (canUpload ? fileRef.current?.click() : toast.error(NO_SLUG))} disabled={!!progress} className={btnCls}>
+            <ImagePlus className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
+            {progress ? `Subiendo ${Math.min(progress.done + 1, progress.total)} de ${progress.total}…` : "Subir imágenes"}
+          </button>
+        </div>
+      </div>
+      {hint && <p className="mb-3 max-w-2xl text-[13px] leading-relaxed text-neutral-400">{hint}</p>}
+
+      {pasteOpen && (
+        <div className="mb-3 flex items-start gap-2">
           <textarea
-            className={textareaCls + " min-h-[64px] flex-1 font-mono text-[12px]"}
+            aria-label="Enlaces de imágenes, uno por línea"
+            className={`${textareaCls} !min-h-[64px] flex-1`}
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder={canUpload ? "Pega URLs o arrastra imágenes" : "Define el slug para subir archivos"}
-            onPaste={(e) =>
-              handleTextareaImagePaste(e, handleUpload, {
-                disabled: !canUpload,
-                disabledMessage: "Define el slug del proyecto antes de subir imágenes",
-              })
-            }
+            placeholder="Un enlace por línea"
+            onPaste={(e) => handleTextareaImagePaste(e, handleUpload, { disabled: !canUpload, disabledMessage: NO_SLUG })}
           />
-          <div className="flex flex-col gap-2">
-            {canUpload && (
+          <button
+            type="button"
+            className={btnCls}
+            disabled={!input.trim()}
+            onClick={() => {
+              commitRef.current(input.split(/[\n\r]+/).map((s) => s.trim()).filter(Boolean));
+              setInput("");
+              setPasteOpen(false);
+            }}
+          >
+            Añadir
+          </button>
+        </div>
+      )}
+
+      <ImageDropZone onFiles={handleUpload} disabled={!canUpload} disabledMessage={NO_SLUG} uploading={!!progress} multiple className="p-3">
+        {list.length > 0 && (
+          <Sortable
+            grid
+            items={list}
+            getKey={(item, i) => `${getUrl(item)}-${i}`}
+            onMove={(from, to) => onChange(moveItem(list, from, to))}
+            className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+            itemClassName="group overflow-hidden rounded-md border border-white/10 bg-[#0c0c0c]"
+            renderItem={(item, i, handle) => (
               <>
-                <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => handleUpload(e.target.files)} />
-                <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading} className={uploadBtnCls}>
-                  {uploading ? "Subiendo…" : "Subir"}
-                </button>
+                <div className={`relative aspect-video ${previewBg}`}>
+                  <img
+                    src={optimizeCloudinaryUrl(getUrl(item), { width: 400 })}
+                    alt={`${label} ${i + 1}`}
+                    loading="lazy"
+                    draggable={false}
+                    className={`h-full w-full ${previewFit === "contain" ? "object-contain p-2" : "object-cover"}`}
+                  />
+                </div>
+                <div className="flex items-center">
+                  {handle}
+                  <span className="text-[12px] tabular-nums text-neutral-500">{i + 1}</span>
+                  <button
+                    type="button"
+                    onClick={() => onChange(list.filter((_, idx) => idx !== i))}
+                    aria-label={`Quitar ${label} ${i + 1}`}
+                    className="ml-auto inline-flex h-9 w-9 items-center justify-center text-neutral-500 transition-colors hover:text-red-300"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+                {renderExtras && <div className="px-2 pb-2">{renderExtras(item, i)}</div>}
               </>
             )}
-            <button
-              type="button"
-              className={uploadBtnCls}
-              disabled={!input.trim()}
-              onClick={() => {
-                commit(input.split(/[\n\r]+/).map((s) => s.trim()).filter(Boolean));
-                setInput("");
-              }}
-            >
-              Añadir URL
-            </button>
-          </div>
-        </div>
-        {canUpload && (
-          <p className="text-[9px] text-neutral-700 mt-1.5">Cloudinary → {cloudinaryFolderHint(projectSlug, assetType)}</p>
+          />
         )}
-      </div>
-    </ImageDropZone>
+      </ImageDropZone>
+    </div>
   );
 };

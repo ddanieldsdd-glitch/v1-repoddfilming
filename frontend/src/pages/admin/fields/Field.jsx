@@ -1,12 +1,10 @@
-import { uploadBtnCls, inputCls, textareaCls } from "../styles";
+import { inputCls, textareaCls } from "../styles";
 
-export const Field = ({ label, children }) => (
-  <label className="block">
-    <span className="block text-[10px] tracking-[0.28em] uppercase text-neutral-400 mb-2">
-      {label}
-    </span>
+export const Field = ({ label, as: Tag = "label", children }) => (
+  <Tag className="block min-w-0">
+    <span className="mb-2 block text-[13px] text-neutral-300">{label}</span>
     {children}
-  </label>
+  </Tag>
 );
 
-export { inputCls, textareaCls, uploadBtnCls };
+export { inputCls, textareaCls };

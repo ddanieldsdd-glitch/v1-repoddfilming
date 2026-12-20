@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { toast } from "sonner";
+import { ArrowUpRight, LogOut } from "lucide-react";
 import {
   fetchContent,
   isAdminAuthed,
@@ -10,113 +11,64 @@ import {
 } from "../lib/contentStore";
 import { inputCls } from "./admin/styles";
 import { AdminNav } from "./admin/AdminNav";
-import { AdminButton } from "./admin/AdminButton";
-import { AdminDialog } from "./admin/AdminDialog";
-import { SaveStatus } from "./admin/SaveStatus";
-import { AdminContentProvider, useAdminContent } from "./admin/hooks/useAdminContent";
+import { AdminContentProvider } from "./admin/hooks/useAdminContent";
 import { ProjectList } from "./admin/ProjectList";
 import { ProjectEditor } from "./admin/ProjectEditor";
 import { HomeLayoutSection } from "./admin/HomeLayoutSection";
 import { SiteSection } from "./admin/SiteSection";
 import { AdminHistory } from "./admin/AdminHistory";
 
-function AdminChrome() {
-  const { content, saveStates, lastSavedAt, reload, importContent, resetAll } = useAdminContent();
-  const fileRef = useRef(null);
-  const [importPreview, setImportPreview] = useState(null);
-  const [confirmReset, setConfirmReset] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const location = useLocation();
-  const combinedState = Object.values(saveStates).includes("conflict")
-    ? "conflict"
-    : Object.values(saveStates).includes("saving")
-      ? "saving"
-      : Object.values(saveStates).includes("error")
-        ? "error"
-        : "saved";
+const SIDE_LINK = "flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-[14px] text-neutral-400 transition-colors hover:text-white";
 
-  const exportJson = () => {
-    const blob = new Blob([JSON.stringify(content, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `content-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+function AdminChrome() {
+  const location = useLocation();
+  const signOut = async () => {
+    await logoutAdmin();
+    window.location.assign("/admin");
   };
 
   return (
-    <div className="min-h-screen bg-black text-white" data-testid="admin-panel">
-      <div className="border-b border-white/10 px-6 md:px-12 py-5 sticky top-0 bg-black z-30 space-y-4">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-6">
-            <Link to="/" className="text-[11px] tracking-[0.28em] uppercase text-neutral-400 hover:text-white">← Sitio</Link>
-            <h1 className="text-base tracking-[0.2em] uppercase">Admin</h1>
-          </div>
-          <SaveStatus saveState={combinedState} lastSavedAt={lastSavedAt} onReload={reload} />
-          <button type="button" className="md:hidden text-[10px] uppercase tracking-[0.18em]" onClick={() => setMenuOpen((v) => !v)}>Menú</button>
-          <div className={`flex items-center gap-2 flex-wrap ${menuOpen ? "flex" : "hidden md:flex"}`}>
-            <AdminButton data-testid="admin-export" onClick={exportJson}>Exportar</AdminButton>
-            <AdminButton data-testid="admin-import" onClick={() => fileRef.current?.click()}>Importar</AdminButton>
-            <input ref={fileRef} type="file" accept="application/json" className="hidden" data-testid="admin-import-input" onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (!file) return;
-              const reader = new FileReader();
-              reader.onload = () => {
-                try {
-                  const json = JSON.parse(reader.result);
-                  if (!json.site || !Array.isArray(json.projects)) throw new Error("Estructura inválida");
-                  setImportPreview(json);
-                } catch (err) {
-                  toast.error(err.message);
-                }
-              };
-              reader.readAsText(file);
-              e.target.value = "";
-            }} />
-            {/* Acción destructiva: separada y en rojo para no confundirla con Exportar/Importar */}
-            <AdminButton variant="danger" className="md:ml-4" onClick={() => setConfirmReset(true)}>
-              Restablecer
-            </AdminButton>
-            <AdminButton data-testid="admin-logout" variant="ghost" onClick={async () => { await logoutAdmin(); window.location.assign("/admin"); }}>Salir</AdminButton>
-          </div>
-        </div>
+    <div className="min-h-screen bg-black text-white lg:grid lg:grid-cols-[220px_minmax(0,1fr)]" data-testid="admin-panel">
+      <aside className="sticky top-0 hidden h-screen flex-col border-r border-white/10 px-4 py-6 lg:flex">
+        <p className="mb-8 px-3 text-[15px] text-white">Admin</p>
         <AdminNav />
+        <div className="mt-auto space-y-1">
+          <Link to="/" target="_blank" rel="noopener noreferrer" className={SIDE_LINK}>
+            <ArrowUpRight className="h-[18px] w-[18px]" strokeWidth={1.6} aria-hidden="true" />
+            Ver la web
+          </Link>
+          <button type="button" data-testid="admin-logout" onClick={signOut} className={SIDE_LINK}>
+            <LogOut className="h-[18px] w-[18px]" strokeWidth={1.6} aria-hidden="true" />
+            Salir
+          </button>
+        </div>
+      </aside>
+
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-white/10 bg-black px-5 md:px-10 lg:hidden">
+        <p className="text-[15px]">Admin</p>
+        <div className="flex items-center gap-5 text-[13px] text-neutral-400">
+          <Link to="/" className="hover:text-white">Ver la web</Link>
+          <button type="button" onClick={signOut} className="hover:text-white">Salir</button>
+        </div>
+      </header>
+
+      <main className="min-w-0 px-5 pb-32 md:px-10 lg:pb-20" key={location.pathname}>
+        <div className="mx-auto max-w-6xl">
+          <Routes>
+            <Route index element={<Navigate to="projects" replace />} />
+            <Route path="projects" element={<ProjectList />} />
+            <Route path="projects/new" element={<ProjectEditor />} />
+            <Route path="projects/:id" element={<ProjectEditor />} />
+            <Route path="home" element={<HomeLayoutSection />} />
+            <Route path="site" element={<SiteSection />} />
+            <Route path="history" element={<AdminHistory />} />
+          </Routes>
+        </div>
+      </main>
+
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-black pb-[env(safe-area-inset-bottom)] lg:hidden">
+        <AdminNav mobile />
       </div>
-      <div className="px-6 md:px-12 py-10 max-w-6xl" key={location.pathname}>
-        <Routes>
-          <Route index element={<Navigate to="projects" replace />} />
-          <Route path="projects" element={<ProjectList />} />
-          <Route path="projects/new" element={<ProjectEditor />} />
-          <Route path="projects/:id" element={<ProjectEditor />} />
-          <Route path="home" element={<HomeLayoutSection />} />
-          <Route path="site" element={<SiteSection />} />
-          <Route path="history" element={<AdminHistory />} />
-        </Routes>
-      </div>
-      <AdminDialog
-        open={Boolean(importPreview)}
-        title="Importar contenido"
-        description={importPreview ? `Se importarán ${importPreview.projects.length} proyectos. Esto sustituye el documento actual.` : ""}
-        confirmLabel="Importar"
-        confirmVariant="primary"
-        onCancel={() => setImportPreview(null)}
-        onConfirm={async () => {
-          await importContent(importPreview);
-          setImportPreview(null);
-        }}
-      />
-      <AdminDialog
-        open={confirmReset}
-        title="Restablecer contenido"
-        description="Se perderán los cambios actuales y se volverá al contenido por defecto."
-        confirmLabel="Restablecer"
-        onCancel={() => setConfirmReset(false)}
-        onConfirm={async () => {
-          await resetAll();
-          setConfirmReset(false);
-        }}
-      />
     </div>
   );
 }

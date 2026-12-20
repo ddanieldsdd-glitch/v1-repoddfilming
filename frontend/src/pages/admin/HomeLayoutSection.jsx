@@ -1,14 +1,19 @@
 import { Link } from "react-router-dom";
-import { ChevronDown, ChevronUp } from "lucide-react";
-import { stillChoices } from "../../lib/homeGrid";
+import { ArrowUpRight, Plus } from "lucide-react";
+import { resolveHomeStill, stillChoices } from "../../lib/homeGrid";
 import { SHOWREEL_PLACEMENTS } from "../../lib/crop";
 import { Field } from "./fields/Field";
-import { inputCls } from "./styles";
-import { AdminSection } from "./AdminSection";
+import { btnCls, hintCls, inputCls } from "./styles";
+import { AdminGroup, AdminSection } from "./AdminSection";
 import { SaveStatus } from "./SaveStatus";
 import { useAdminContent } from "./hooks/useAdminContent";
 import { useSectionDraft } from "./hooks/useSectionDraft";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { optimizeCloudinaryUrl } from "../../lib/cloudinary";
+import { adminButtonCls } from "./AdminButton";
+import { AdminDialog } from "./AdminDialog";
+import { RemoveButton } from "./fields/RemoveButton";
+import { Sortable, moveItem } from "./Sortable";
 
 const snapshot = (content) => ({
   home_max: content.site?.home_max ?? 12,
@@ -19,6 +24,7 @@ const snapshot = (content) => ({
     title: p.title,
     slug: p.slug,
     cover: p.cover,
+    poster: p.poster,
     stills: p.stills || [],
     home_featured: p.home_featured !== false,
     home_order: Number.isFinite(Number(p.home_order)) ? Number(p.home_order) : i + 1,
@@ -31,6 +37,8 @@ const snapshot = (content) => ({
   })),
 });
 
+const isVideoUrl = (url) => /vimeo\.com|youtube\.com|youtu\.be/.test(url);
+
 const naturalRatio = (image) => {
   if (!image?.naturalWidth || !image?.naturalHeight) return null;
   return Number((image.naturalWidth / image.naturalHeight).toFixed(6));
@@ -39,8 +47,8 @@ const naturalRatio = (image) => {
 export const HomeLayoutSection = () => {
   const { content, saveHome, saveStates, reload } = useAdminContent();
   const initial = useMemo(() => snapshot(content), [content]);
-  const [query, setQuery] = useState("");
-  const [homeOnly, setHomeOnly] = useState(true);
+  const [editingId, setEditingId] = useState(null);
+  const closePicker = useCallback(() => setEditingId(null), []);
 
   const { draft, setDraft, status } = useSectionDraft({
     initial,
@@ -68,11 +76,9 @@ export const HomeLayoutSection = () => {
       rows: current.rows.map((row) => (row.id === id ? { ...row, ...next } : row)),
     }));
 
-  const selectStill = (id, url, image) => {
-    const ratio = naturalRatio(image);
-    patch(id, { home_still: url, home_still_ratio: ratio });
-    if (ratio) return;
-
+  const selectStill = (id, url) => {
+    patch(id, { home_still: url, home_still_ratio: null });
+    // Se mide el original, no la miniatura, para que la cuadrícula no baile.
     const probe = new Image();
     probe.onload = () => {
       const measured = naturalRatio(probe);
@@ -92,120 +98,145 @@ export const HomeLayoutSection = () => {
   const sorted = [...draft.rows].sort(
     (a, b) => Number(a.home_order) - Number(b.home_order) || a.title.localeCompare(b.title),
   );
-  const visible = sorted.filter((row) => {
-    if (homeOnly && !row.home_featured) return false;
-    if (!query.trim()) return true;
-    return `${row.title} ${row.slug}`.toLowerCase().includes(query.trim().toLowerCase());
-  });
+  const featured = sorted.filter((row) => row.home_featured);
+  const rest = sorted.filter((row) => !row.home_featured);
+  const max = Number(draft.home_max) || 12;
 
-  const move = (id, dir) => {
-    const featured = sorted.filter((r) => r.home_featured);
-    const i = featured.findIndex((r) => r.id === id);
-    const j = i + dir;
-    if (i < 0 || j < 0 || j >= featured.length) return;
-    const next = [...featured];
-    [next[i], next[j]] = [next[j], next[i]];
+  const setFeatured = (list) =>
     setDraft((current) => ({
       ...current,
       rows: current.rows.map((row) => {
-        const idx = next.findIndex((item) => item.id === row.id);
-        return idx >= 0 ? { ...row, home_order: idx + 1 } : row;
+        const idx = list.findIndex((item) => item.id === row.id);
+        return idx >= 0 ? { ...row, home_featured: true, home_order: idx + 1 } : row;
       }),
     }));
-  };
+
+  const editing = featured.find((row) => row.id === editingId);
+  const editingProject = editing && content.projects.find((p) => p.id === editing.id);
 
   return (
     <AdminSection
-      title="Pantalla principal"
-      description="Still, orden y showreel de la portada. El vídeo de cada pieza se desvela al pasar el cursor; el reencuadre se edita en el proyecto. El orden de Obra está en Proyectos."
-      actions={<SaveStatus saveState={status === "idle" || status === "saved" ? saveStates.home : status} onReload={reload} lastSavedAt={status === "saved" ? new Date() : null} />}
+      title="Portada"
+      actions={
+        <>
+          <SaveStatus saveState={status === "idle" || status === "saved" ? saveStates.home : status} onReload={reload} />
+          <Link to="/" target="_blank" rel="noopener noreferrer" className={adminButtonCls("secondary")}>
+            Ver portada
+            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </>
+      }
       testId="admin-home-layout"
     >
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-8">
-        <Field label="Máximo en portada">
-          <input type="number" min={1} max={24} className={inputCls} value={draft.home_max} data-testid="site-home-max" onChange={(e) => setDraft((d) => ({ ...d, home_max: parseInt(e.target.value, 10) || 12 }))} />
-        </Field>
-        <Field label="URL del showreel">
-          <input className={inputCls} value={draft.showreel_url} onChange={(e) => setDraft((d) => ({ ...d, showreel_url: e.target.value }))} />
-        </Field>
-        <Field label="Dónde mostrar el showreel">
-          <select className={inputCls} value={draft.showreel_placement} onChange={(e) => setDraft((d) => ({ ...d, showreel_placement: e.target.value }))}>
-            {SHOWREEL_PLACEMENTS.map((p) => <option key={p.id} value={p.id}>{p.es}</option>)}
-          </select>
-        </Field>
-      </div>
-      <p className="text-[11px] text-neutral-500 mb-6">
-        El showreel se autoreproduce. En la cuadrícula, el vídeo se desvela al pasar el cursor.
+      <p className={`${hintCls} mb-4`}>
+        Arrastra desde los puntos para ordenar. Pulsa una foto para elegir otra de ese proyecto.
       </p>
-      <div className="flex flex-wrap gap-3 mb-6">
-        <input className={inputCls + " max-w-sm"} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar en portada" />
-        <button type="button" onClick={() => setHomeOnly((v) => !v)} className={`border px-3 py-2 text-[10px] tracking-[0.18em] uppercase ${homeOnly ? "bg-white text-black" : "border-white/20 text-neutral-400"}`}>
-          Solo en portada
-        </button>
-      </div>
-      <ul className="space-y-4">
-        {visible.map((row) => {
-          const project = content.projects.find((p) => p.id === row.id) || row;
-          const thumbs = stillChoices(project);
-          const missingStill = row.home_still && !thumbs.includes(row.home_still) && row.home_still !== row.cover;
+      <Sortable
+        grid
+        testId="admin-home-grid"
+        items={featured}
+        getKey={(row) => row.id}
+        onMove={(from, to) => setFeatured(moveItem(featured, from, to))}
+        className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4"
+        itemClassName="overflow-hidden rounded-lg border border-white/10 bg-[#0a0a0a]"
+        renderItem={(row, i, handle) => {
+          const still = resolveHomeStill(row);
           return (
-            <li key={row.id} className="rounded-xl border border-white/10 p-4 grid grid-cols-1 lg:grid-cols-[160px_1fr] gap-4">
-              <div className="h-24 rounded-lg overflow-hidden bg-black flex items-center justify-center">
-                {(row.home_still || row.cover) && (
+            <div className={i >= max ? "opacity-45" : ""}>
+              <button type="button" onClick={() => setEditingId(row.id)} aria-label={`Elegir foto de ${row.title}`} className="group relative block aspect-video w-full overflow-hidden bg-neutral-900">
+                {still && (
                   <img
-                    src={row.home_still || row.cover}
+                    src={optimizeCloudinaryUrl(still, { width: 600 })}
                     alt=""
+                    draggable={false}
                     className="h-full w-full object-cover"
                     onLoad={(event) => {
                       const ratio = naturalRatio(event.currentTarget);
-                      if (ratio && ratio !== row.home_still_ratio) {
-                        patch(row.id, { home_still_ratio: ratio });
-                      }
+                      // Solo si falta: la miniatura puede redondear distinto que el original.
+                      if (ratio && !row.home_still_ratio) patch(row.id, { home_still_ratio: ratio });
                     }}
                   />
                 )}
+                <span className="absolute inset-0 flex items-center justify-center bg-black/60 text-[13px] text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                  Cambiar foto
+                </span>
+              </button>
+              <div className="flex items-center py-1 pr-1">
+                {handle}
+                <span className="min-w-0 flex-1 truncate text-[14px] text-white">
+                  <span className="mr-2 text-[12px] tabular-nums text-neutral-500">{i + 1}</span>
+                  {row.title}
+                </span>
+                <RemoveButton label={`Quitar ${row.title} de la portada`} onClick={() => patch(row.id, { home_featured: false })} />
               </div>
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="text-sm text-white">{row.title}</p>
-                    <Link to={`/admin/projects/${row.id}`} className="text-[10px] uppercase tracking-[0.18em] text-neutral-500 hover:text-white">Editar proyecto</Link>
-                    {missingStill && <p className="text-[11px] text-amber-400">El still elegido ya no está en cover/stills.</p>}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {row.home_featured && (
-                      <>
-                        <button type="button" onClick={() => move(row.id, -1)} className="p-1.5 border border-white/20" aria-label="Subir"><ChevronUp className="w-4 h-4" /></button>
-                        <button type="button" onClick={() => move(row.id, 1)} className="p-1.5 border border-white/20" aria-label="Bajar"><ChevronDown className="w-4 h-4" /></button>
-                      </>
-                    )}
-                    <label className="flex items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-neutral-400">
-                      <input type="checkbox" className="accent-white" checked={row.home_featured} onChange={(e) => patch(row.id, { home_featured: e.target.checked })} />
-                      En home
-                    </label>
-                  </div>
-                </div>
-                {thumbs.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {thumbs.map((url) => (
-                      <button
-                        key={url}
-                        type="button"
-                        onClick={(event) =>
-                          selectStill(row.id, url, event.currentTarget.querySelector("img"))
-                        }
-                        className={`h-12 w-[4.5rem] overflow-hidden rounded-md border bg-black ${(row.home_still || row.cover) === url ? "border-white" : "border-white/15"}`}
-                      >
-                        <img src={url} alt="" className="h-full w-full object-cover" />
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </li>
+              {i >= max && <p className="px-3 pb-2 text-[12px] text-neutral-300">No se ve: pasa del máximo</p>}
+            </div>
           );
-        })}
-      </ul>
+        }}
+      />
+
+      {rest.length > 0 && (
+        <div className="mt-8">
+          <h2 className="mb-3 text-[15px] text-white">Fuera de la portada</h2>
+          <div className="flex flex-wrap gap-2">
+            {rest.map((row) => (
+              <button key={row.id} type="button" className={btnCls} onClick={() => setFeatured([...featured, row])}>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                {row.title}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="mt-10 border-t border-white/10 pt-8">
+        <AdminGroup title="Ajustes">
+          <Field label="Enlace del showreel">
+            <input className={inputCls} value={draft.showreel_url} onChange={(e) => setDraft((d) => ({ ...d, showreel_url: e.target.value }))} />
+          </Field>
+          <Field label="Dónde mostrar el showreel">
+            <select className={inputCls} value={draft.showreel_placement} onChange={(e) => setDraft((d) => ({ ...d, showreel_placement: e.target.value }))}>
+              {SHOWREEL_PLACEMENTS.map((p) => <option key={p.id} value={p.id}>{p.es}</option>)}
+            </select>
+          </Field>
+          <Field label="Máximo de proyectos en la portada">
+            <input type="number" min={1} max={24} className={inputCls} value={draft.home_max} data-testid="site-home-max" onChange={(e) => setDraft((d) => ({ ...d, home_max: parseInt(e.target.value, 10) || 12 }))} />
+          </Field>
+        </AdminGroup>
+      </div>
+
+      <AdminDialog
+        open={Boolean(editing)}
+        wide
+        title={editing ? `Foto de «${editing.title}» en la portada` : ""}
+        cancelLabel="Cerrar"
+        onCancel={closePicker}
+        testId="admin-still-picker"
+      >
+        {editing && (
+          <>
+            <div className="grid max-h-[60vh] grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3 md:grid-cols-4">
+              {stillChoices(editingProject || editing).filter((url) => !isVideoUrl(url)).map((url) => {
+                const selected = resolveHomeStill(editing) === url;
+                return (
+                  <button
+                    key={url}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => { selectStill(editing.id, url); closePicker(); }}
+                    className={`relative aspect-video overflow-hidden rounded-md border-2 bg-neutral-900 transition-colors ${selected ? "border-white" : "border-transparent hover:border-white/50"}`}
+                  >
+                    <img src={optimizeCloudinaryUrl(url, { width: 400 })} alt="" loading="lazy" className="h-full w-full object-cover" />
+                  </button>
+                );
+              })}
+            </div>
+            <Link to={`/admin/projects/${editing.id}`} className="mt-4 inline-block text-[13px] text-neutral-400 underline underline-offset-4 hover:text-white">
+              Añadir más fotos en el proyecto
+            </Link>
+          </>
+        )}
+      </AdminDialog>
     </AdminSection>
   );
 };

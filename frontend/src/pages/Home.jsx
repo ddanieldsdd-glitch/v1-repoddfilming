@@ -10,6 +10,7 @@ import { getHomeProjects } from "../lib/homeGrid";
 import { getActiveCategories } from "../lib/contentStore";
 import { showreelOnHome } from "../lib/crop";
 import { isImmersiveHomeHero } from "../lib/homeHero";
+import { useIntro } from "../lib/intro";
 
 export default function Home() {
   const content = useContent();
@@ -23,6 +24,7 @@ export default function Home() {
   const showreelUrl = content.site?.showreel_url;
   const reelOnHome = showreelOnHome(content.site?.showreel_placement) && showreelUrl;
   const immersiveHero = isImmersiveHomeHero();
+  useIntro(Boolean(reelOnHome));
 
   useEffect(() => {
     document.getElementById("static-hero-poster")?.remove();
