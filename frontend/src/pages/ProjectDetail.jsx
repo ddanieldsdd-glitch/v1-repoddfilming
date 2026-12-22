@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowUpRight, Award, ChevronDown, Globe, Link2, Newspaper } 
 import { useContent, useLang } from "../lib/useContent";
 import { T, tr } from "../lib/i18n";
 import { VideoPlayer } from "../components/VideoPlayer";
+import { isCrawler } from "../lib/crawler";
 import { getActiveCategories } from "../lib/contentStore";
 import { ProjectCard } from "../components/ProjectCard";
 import { CategoryExploreLinks } from "../components/CategoryExploreLinks";
@@ -369,10 +370,12 @@ export default function ProjectDetail() {
     ((nextProject.cover && !isVideoUrl(nextProject.cover) && nextProject.cover) ||
       nextProject.stills?.[0] ||
       nextProject.poster);
-  const heroStill =
+  // Crawlers: sin fotograma encima del reproductor. Googlebot no reproduce el
+  // vídeo, así que el fotograma no se quitaría y solo vería una imagen fija.
+  const heroStill = !isCrawler() && (
     (project.cover && !isVideoUrl(project.cover) && project.cover) ||
     project.stills?.[0] ||
-    getVimeoPosterUrl(heroVideoUrl);
+    getVimeoPosterUrl(heroVideoUrl));
   const hasRecognitions = detailRecognitions.length > 0;
   const projectLinks = getProjectLinks(project, content.site);
   const credits = splitProjectCredits(project, lang);
