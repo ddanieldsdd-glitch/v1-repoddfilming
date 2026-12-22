@@ -1,5 +1,9 @@
 User-agent: *
 Disallow: /admin
 Disallow: /api/
+# La web carga los proyectos desde aquí al renderizar: sin esto Googlebot
+# ve "proyecto no encontrado" en las fichas que no están en content.json.
+Allow: /api/content$
+Allow: /api/vimeo-meta
 
 Sitemap: https://ddanidiaz.com/sitemap.xml
